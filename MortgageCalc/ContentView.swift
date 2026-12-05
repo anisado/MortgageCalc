@@ -57,7 +57,7 @@ struct ContentView: View {
             .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .principal) {
-                    Text("Mortgage Calculator")
+                    Text("PayMyMortgage")
                         .font(.headline)
                         .foregroundStyle(.white)
                 }

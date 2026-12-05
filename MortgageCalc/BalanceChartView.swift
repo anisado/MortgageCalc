@@ -13,29 +13,27 @@ struct BalanceChartView: View {
     let result: MortgageResult
 
     private struct Point: Identifiable {
-        let id = UUID()
+        let id: Int          // unique across both series: year for balance, year + 1000 for equity
         let year: Int
-        let balance: Double
-        let equity: Double
+        let value: Double
+        let series: String
     }
 
     private var points: [Point] {
-        var pts = [Point(year: 0, balance: inputs.loanAmount, equity: inputs.downPaymentAmount)]
+        var pts: [Point] = []
+        pts.append(Point(id: 0, year: 0, value: inputs.loanAmount, series: "Loan balance"))
+        pts.append(Point(id: 1000, year: 0, value: inputs.downPaymentAmount, series: "Equity"))
         for summary in result.yearly {
-            pts.append(
-                Point(
-                    year: summary.id,
-                    balance: summary.endBalance,
-                    equity: inputs.homePrice - summary.endBalance
-                )
-            )
+            pts.append(Point(id: summary.id, year: summary.id, value: summary.endBalance, series: "Loan balance"))
+            pts.append(Point(id: summary.id + 1000, year: summary.id, value: inputs.homePrice - summary.endBalance, series: "Equity"))
         }
         return pts
     }
 
     private var midPoint: Point? {
-        guard let last = points.last, last.year > 2 else { return nil }
-        return points[min(points.count / 2, points.count - 1)]
+        guard let last = points.last(where: { $0.series == "Loan balance" }), last.year > 2 else { return nil }
+        let midYear = last.year / 2
+        return points.first { $0.series == "Equity" && $0.year == midYear }
     }
 
     var body: some View {
@@ -43,46 +41,35 @@ struct BalanceChartView: View {
             CardTitle(title: "Balance & Equity Over Time", systemImage: "chart.xyaxis.line")
 
             Chart(points) { point in
-                AreaMark(
-                    x: .value("Year", point.year),
-                    y: .value("Balance", point.balance)
-                )
-                .foregroundStyle(
-                    LinearGradient(
-                        colors: [Theme.danger.opacity(0.35), Theme.danger.opacity(0.05)],
-                        startPoint: .top,
-                        endPoint: .bottom
+                if point.series == "Loan balance" {
+                    AreaMark(
+                        x: .value("Year", point.year),
+                        y: .value("Amount", point.value),
+                        series: .value("Series", point.series)
                     )
-                )
-                .interpolationMethod(.catmullRom)
+                    .foregroundStyle(
+                        LinearGradient(
+                            colors: [Theme.danger.opacity(0.30), Theme.danger.opacity(0.03)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .interpolationMethod(.monotone)
+                }
 
                 LineMark(
                     x: .value("Year", point.year),
-                    y: .value("Balance", point.balance)
+                    y: .value("Amount", point.value),
+                    series: .value("Series", point.series)
                 )
-                .foregroundStyle(Theme.danger)
-                .interpolationMethod(.catmullRom)
-
-                AreaMark(
-                    x: .value("Year", point.year),
-                    y: .value("Equity", point.equity)
-                )
-                .foregroundStyle(
-                    LinearGradient(
-                        colors: [Theme.accent.opacity(0.35), Theme.accent.opacity(0.05)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
-                .interpolationMethod(.catmullRom)
-
-                LineMark(
-                    x: .value("Year", point.year),
-                    y: .value("Equity", point.equity)
-                )
-                .foregroundStyle(Theme.accent)
-                .interpolationMethod(.catmullRom)
+                .foregroundStyle(by: .value("Series", point.series))
+                .interpolationMethod(.monotone)
             }
+            .chartForegroundStyleScale([
+                "Equity": Theme.accent,
+                "Loan balance": Theme.danger,
+            ])
+            .chartLegend(.hidden)
             .chartYAxis {
                 AxisMarks(position: .leading) { value in
                     AxisGridLine()
@@ -117,7 +104,7 @@ struct BalanceChartView: View {
             .foregroundStyle(Theme.textSecondary)
 
             if let mid = midPoint {
-                Text("By year \(mid.year), you'll have \(mid.equity.asWholeCurrency) in home equity.")
+                Text("By year \(mid.year), you'll have \(mid.value.asWholeCurrency) in home equity.")
                     .font(.caption)
                     .foregroundStyle(Theme.textSecondary)
             }

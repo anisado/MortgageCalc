@@ -1,0 +1,672 @@
+{
+  "disclaimer": "Estimated state-level effective property tax rates (annual percent of home value). Zip entries are a small curated sample; rates fall back to the state estimate. Verify actual rates with your county assessor before relying on them.",
+  "states": {
+    "AK": {
+      "name": "Alaska",
+      "rate": 1.12
+    },
+    "AL": {
+      "name": "Alabama",
+      "rate": 0.41
+    },
+    "AR": {
+      "name": "Arkansas",
+      "rate": 0.63
+    },
+    "AZ": {
+      "name": "Arizona",
+      "rate": 0.62
+    },
+    "CA": {
+      "name": "California",
+      "rate": 1.14
+    },
+    "CO": {
+      "name": "Colorado",
+      "rate": 0.51
+    },
+    "CT": {
+      "name": "Connecticut",
+      "rate": 1.71
+    },
+    "DC": {
+      "name": "District of Columbia",
+      "rate": 0.57
+    },
+    "DE": {
+      "name": "Delaware",
+      "rate": 0.59
+    },
+    "FL": {
+      "name": "Florida",
+      "rate": 0.83
+    },
+    "GA": {
+      "name": "Georgia",
+      "rate": 0.86
+    },
+    "HI": {
+      "name": "Hawaii",
+      "rate": 0.27
+    },
+    "IA": {
+      "name": "Iowa",
+      "rate": 1.53
+    },
+    "ID": {
+      "name": "Idaho",
+      "rate": 0.49
+    },
+    "IL": {
+      "name": "Illinois",
+      "rate": 1.82
+    },
+    "IN": {
+      "name": "Indiana",
+      "rate": 0.72
+    },
+    "KS": {
+      "name": "Kansas",
+      "rate": 1.21
+    },
+    "KY": {
+      "name": "Kentucky",
+      "rate": 0.86
+    },
+    "LA": {
+      "name": "Louisiana",
+      "rate": 0.52
+    },
+    "MA": {
+      "name": "Massachusetts",
+      "rate": 1.19
+    },
+    "MD": {
+      "name": "Maryland",
+      "rate": 1.04
+    },
+    "ME": {
+      "name": "Maine",
+      "rate": 1.21
+    },
+    "MI": {
+      "name": "Michigan",
+      "rate": 1.18
+    },
+    "MN": {
+      "name": "Minnesota",
+      "rate": 1.11
+    },
+    "MO": {
+      "name": "Missouri",
+      "rate": 0.93
+    },
+    "MS": {
+      "name": "Mississippi",
+      "rate": 0.63
+    },
+    "MT": {
+      "name": "Montana",
+      "rate": 0.83
+    },
+    "NC": {
+      "name": "North Carolina",
+      "rate": 0.81
+    },
+    "ND": {
+      "name": "North Dakota",
+      "rate": 0.98
+    },
+    "NE": {
+      "name": "Nebraska",
+      "rate": 1.72
+    },
+    "NH": {
+      "name": "New Hampshire",
+      "rate": 1.93
+    },
+    "NJ": {
+      "name": "New Jersey",
+      "rate": 2.04
+    },
+    "NM": {
+      "name": "New Mexico",
+      "rate": 0.74
+    },
+    "NV": {
+      "name": "Nevada",
+      "rate": 0.53
+    },
+    "NY": {
+      "name": "New York",
+      "rate": 1.43
+    },
+    "OH": {
+      "name": "Ohio",
+      "rate": 1.32
+    },
+    "OK": {
+      "name": "Oklahoma",
+      "rate": 0.84
+    },
+    "OR": {
+      "name": "Oregon",
+      "rate": 0.93
+    },
+    "PA": {
+      "name": "Pennsylvania",
+      "rate": 1.38
+    },
+    "RI": {
+      "name": "Rhode Island",
+      "rate": 1.33
+    },
+    "SC": {
+      "name": "South Carolina",
+      "rate": 0.53
+    },
+    "SD": {
+      "name": "South Dakota",
+      "rate": 1.28
+    },
+    "TN": {
+      "name": "Tennessee",
+      "rate": 0.64
+    },
+    "TX": {
+      "name": "Texas",
+      "rate": 1.58
+    },
+    "UT": {
+      "name": "Utah",
+      "rate": 0.55
+    },
+    "VA": {
+      "name": "Virginia",
+      "rate": 0.78
+    },
+    "VT": {
+      "name": "Vermont",
+      "rate": 1.67
+    },
+    "WA": {
+      "name": "Washington",
+      "rate": 0.85
+    },
+    "WI": {
+      "name": "Wisconsin",
+      "rate": 1.68
+    },
+    "WV": {
+      "name": "West Virginia",
+      "rate": 0.55
+    },
+    "WY": {
+      "name": "Wyoming",
+      "rate": 0.59
+    }
+  },
+  "version": 1,
+  "zips": {
+    "02108": {
+      "city": "Boston",
+      "state": "MA"
+    },
+    "02116": {
+      "city": "Boston",
+      "state": "MA"
+    },
+    "02139": {
+      "city": "Boston",
+      "state": "MA"
+    },
+    "02903": {
+      "city": "Providence",
+      "state": "RI"
+    },
+    "03101": {
+      "city": "Manchester",
+      "state": "NH"
+    },
+    "04101": {
+      "city": "Portland",
+      "state": "ME"
+    },
+    "05401": {
+      "city": "Burlington",
+      "state": "VT"
+    },
+    "06510": {
+      "city": "New Haven",
+      "state": "CT"
+    },
+    "07030": {
+      "city": "Hoboken",
+      "state": "NJ"
+    },
+    "07302": {
+      "city": "Jersey City",
+      "state": "NJ"
+    },
+    "10001": {
+      "city": "New York",
+      "state": "NY"
+    },
+    "10003": {
+      "city": "New York",
+      "state": "NY"
+    },
+    "10016": {
+      "city": "New York",
+      "state": "NY"
+    },
+    "10019": {
+      "city": "New York",
+      "state": "NY"
+    },
+    "10022": {
+      "city": "New York",
+      "state": "NY"
+    },
+    "10036": {
+      "city": "New York",
+      "state": "NY"
+    },
+    "10118": {
+      "city": "New York",
+      "state": "NY"
+    },
+    "11201": {
+      "city": "Brooklyn",
+      "state": "NY"
+    },
+    "11211": {
+      "city": "Brooklyn",
+      "state": "NY"
+    },
+    "11222": {
+      "city": "Brooklyn",
+      "state": "NY"
+    },
+    "12207": {
+      "city": "Albany",
+      "state": "NY"
+    },
+    "15222": {
+      "city": "Pittsburgh",
+      "state": "PA"
+    },
+    "19103": {
+      "city": "Philadelphia",
+      "state": "PA"
+    },
+    "19801": {
+      "city": "Wilmington",
+      "state": "DE"
+    },
+    "20001": {
+      "city": "Washington",
+      "state": "DC"
+    },
+    "20003": {
+      "city": "Washington",
+      "state": "DC"
+    },
+    "20009": {
+      "city": "Washington",
+      "state": "DC"
+    },
+    "20036": {
+      "city": "Washington",
+      "state": "DC"
+    },
+    "20500": {
+      "city": "Washington",
+      "state": "DC"
+    },
+    "21201": {
+      "city": "Baltimore",
+      "state": "MD"
+    },
+    "22201": {
+      "city": "Arlington",
+      "state": "VA"
+    },
+    "23220": {
+      "city": "Richmond",
+      "state": "VA"
+    },
+    "27601": {
+      "city": "Raleigh",
+      "state": "NC"
+    },
+    "28202": {
+      "city": "Charlotte",
+      "state": "NC"
+    },
+    "29201": {
+      "city": "Columbia",
+      "state": "SC"
+    },
+    "29401": {
+      "city": "Charleston",
+      "state": "SC"
+    },
+    "30303": {
+      "city": "Atlanta",
+      "state": "GA"
+    },
+    "30305": {
+      "city": "Atlanta",
+      "state": "GA"
+    },
+    "32801": {
+      "city": "Orlando",
+      "state": "FL"
+    },
+    "33131": {
+      "city": "Miami Beach",
+      "state": "FL"
+    },
+    "33139": {
+      "city": "Miami Beach",
+      "state": "FL"
+    },
+    "33301": {
+      "city": "Fort Lauderdale",
+      "state": "FL"
+    },
+    "33401": {
+      "city": "West Palm Beach",
+      "state": "FL"
+    },
+    "33602": {
+      "city": "Tampa",
+      "state": "FL"
+    },
+    "35203": {
+      "city": "Birmingham",
+      "state": "AL"
+    },
+    "37201": {
+      "city": "Nashville",
+      "state": "TN"
+    },
+    "40202": {
+      "city": "Louisville",
+      "state": "KY"
+    },
+    "43215": {
+      "city": "Columbus",
+      "state": "OH"
+    },
+    "44113": {
+      "city": "Cleveland",
+      "state": "OH"
+    },
+    "48201": {
+      "city": "Detroit",
+      "state": "MI"
+    },
+    "50309": {
+      "city": "Des Moines",
+      "state": "IA"
+    },
+    "53202": {
+      "city": "Milwaukee",
+      "state": "WI"
+    },
+    "55102": {
+      "city": "St Paul",
+      "state": "MN"
+    },
+    "55401": {
+      "city": "Minneapolis",
+      "state": "MN"
+    },
+    "60601": {
+      "city": "Chicago",
+      "state": "IL"
+    },
+    "60603": {
+      "city": "Chicago",
+      "state": "IL"
+    },
+    "60610": {
+      "city": "Chicago",
+      "state": "IL"
+    },
+    "60614": {
+      "city": "Chicago",
+      "state": "IL"
+    },
+    "60622": {
+      "city": "Chicago",
+      "state": "IL"
+    },
+    "63101": {
+      "city": "St Louis",
+      "state": "MO"
+    },
+    "64106": {
+      "city": "Kansas City",
+      "state": "MO"
+    },
+    "70118": {
+      "city": "New Orleans",
+      "state": "LA"
+    },
+    "72201": {
+      "city": "Little Rock",
+      "state": "AR"
+    },
+    "73102": {
+      "city": "Oklahoma City",
+      "state": "OK"
+    },
+    "75201": {
+      "city": "Dallas",
+      "state": "TX"
+    },
+    "75202": {
+      "city": "Dallas",
+      "state": "TX"
+    },
+    "75206": {
+      "city": "Dallas",
+      "state": "TX"
+    },
+    "77002": {
+      "city": "Houston",
+      "state": "TX"
+    },
+    "77005": {
+      "city": "Houston",
+      "state": "TX"
+    },
+    "77006": {
+      "city": "Houston",
+      "state": "TX"
+    },
+    "77007": {
+      "city": "Houston",
+      "state": "TX"
+    },
+    "78701": {
+      "city": "Austin",
+      "state": "TX"
+    },
+    "78704": {
+      "city": "Austin",
+      "state": "TX"
+    },
+    "80202": {
+      "city": "Denver",
+      "state": "CO"
+    },
+    "80206": {
+      "city": "Denver",
+      "state": "CO"
+    },
+    "80302": {
+      "city": "Boulder",
+      "state": "CO"
+    },
+    "83702": {
+      "city": "Boise",
+      "state": "ID"
+    },
+    "84101": {
+      "city": "Salt Lake City",
+      "state": "UT"
+    },
+    "85008": {
+      "city": "Phoenix",
+      "state": "AZ"
+    },
+    "85251": {
+      "city": "Scottsdale",
+      "state": "AZ"
+    },
+    "85701": {
+      "city": "Tucson",
+      "state": "AZ"
+    },
+    "89101": {
+      "city": "Las Vegas",
+      "state": "NV"
+    },
+    "89109": {
+      "city": "Las Vegas",
+      "state": "NV"
+    },
+    "90001": {
+      "city": "Los Angeles",
+      "state": "CA"
+    },
+    "90024": {
+      "city": "Los Angeles",
+      "state": "CA"
+    },
+    "90028": {
+      "city": "Los Angeles",
+      "state": "CA"
+    },
+    "90046": {
+      "city": "Los Angeles",
+      "state": "CA"
+    },
+    "90066": {
+      "city": "Venice",
+      "state": "CA"
+    },
+    "90069": {
+      "city": "West Hollywood",
+      "state": "CA"
+    },
+    "90210": {
+      "city": "Beverly Hills",
+      "state": "CA"
+    },
+    "90212": {
+      "city": "Beverly Hills",
+      "state": "CA"
+    },
+    "90230": {
+      "city": "Beverly Hills",
+      "state": "CA"
+    },
+    "90232": {
+      "city": "Malibu",
+      "state": "CA"
+    },
+    "90401": {
+      "city": "Santa Monica",
+      "state": "CA"
+    },
+    "92037": {
+      "city": "La Jolla",
+      "state": "CA"
+    },
+    "92101": {
+      "city": "San Diego",
+      "state": "CA"
+    },
+    "94103": {
+      "city": "San Francisco",
+      "state": "CA"
+    },
+    "94109": {
+      "city": "San Francisco",
+      "state": "CA"
+    },
+    "94114": {
+      "city": "San Francisco",
+      "state": "CA"
+    },
+    "94117": {
+      "city": "San Francisco",
+      "state": "CA"
+    },
+    "94301": {
+      "city": "Palo Alto",
+      "state": "CA"
+    },
+    "95014": {
+      "city": "Cupertino",
+      "state": "CA"
+    },
+    "95112": {
+      "city": "San Jose",
+      "state": "CA"
+    },
+    "95814": {
+      "city": "Sacramento",
+      "state": "CA"
+    },
+    "96813": {
+      "city": "Honolulu",
+      "state": "HI"
+    },
+    "97205": {
+      "city": "Portland",
+      "state": "OR"
+    },
+    "97209": {
+      "city": "Portland",
+      "state": "OR"
+    },
+    "97401": {
+      "city": "Eugene",
+      "state": "OR"
+    },
+    "98004": {
+      "city": "Bellevue",
+      "state": "WA"
+    },
+    "98052": {
+      "city": "Redmond",
+      "state": "WA"
+    },
+    "98101": {
+      "city": "Seattle",
+      "state": "WA"
+    },
+    "98104": {
+      "city": "Seattle",
+      "state": "WA"
+    },
+    "98109": {
+      "city": "Seattle",
+      "state": "WA"
+    },
+    "98112": {
+      "city": "Seattle",
+      "state": "WA"
+    },
+    "99501": {
+      "city": "Anchorage",
+      "state": "AK"
+    }
+  }
+}

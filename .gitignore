@@ -1,0 +1,16 @@
+# Xcode user-specific state (never commit these)
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+xcuserdata/
+*.xcuserstate
+xcuserstate
+
+# macOS
+.DS_Store
+
+# Build artifacts
+build/
+DerivedData/
+*.ipa
+*.dSYM.zip
+*.dSYM

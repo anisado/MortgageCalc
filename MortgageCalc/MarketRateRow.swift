@@ -21,7 +21,7 @@ struct MarketRateRow: View {
             HStack(spacing: 10) {
                 Label("Market Rate", systemImage: "waveform.path.ecg")
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text)
                 Spacer()
 
                 if isFetching {

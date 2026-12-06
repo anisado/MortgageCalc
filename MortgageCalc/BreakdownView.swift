@@ -80,7 +80,7 @@ struct BreakdownView: View {
                             .frame(width: 20)
                         Text(component.name)
                             .font(.subheadline)
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Theme.text)
                         Spacer()
                         VStack(alignment: .trailing, spacing: 1) {
                             Text(component.amount.asCurrency)
@@ -97,7 +97,7 @@ struct BreakdownView: View {
                 HStack {
                     Text("Total Monthly")
                         .font(.subheadline.weight(.bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.text)
                     Spacer()
                     Text(result.totalMonthly.asCurrency)
                         .font(.headline.weight(.bold).monospacedDigit())
@@ -139,12 +139,12 @@ struct BreakdownView: View {
 
             VStack(spacing: 10) {
                 statRow("Total Interest Paid", result.totalInterest.asCurrency, tint: Theme.danger)
-                statRow("Total of Principal + Interest", result.totalCostOfLoan.asWholeCurrency, tint: .white)
-                statRow("Home Price", inputs.homePrice.asWholeCurrency, tint: .white)
+                statRow("Total of Principal + Interest", result.totalCostOfLoan.asWholeCurrency, tint: Theme.text)
+                statRow("Home Price", inputs.homePrice.asWholeCurrency, tint: Theme.text)
                 statRow(
                     "Interest as % of Loan",
                     (result.totalInterest / max(1, inputs.loanAmount) * 100).formatted(.number.precision(.fractionLength(1))) + "%",
-                    tint: .white
+                    tint: Theme.text
                 )
                 if result.monthlyPMI > 0, let pmiEnd = result.pmiEndDate {
                     statRow(

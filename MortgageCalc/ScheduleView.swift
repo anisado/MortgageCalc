@@ -61,7 +61,7 @@ struct ScheduleView: View {
             Spacer()
             Text(summary.principalPaid.asWholeCurrency)
                 .font(.caption.monospacedDigit())
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.text)
                 .frame(width: 90, alignment: .trailing)
             Text(summary.interestPaid.asWholeCurrency)
                 .font(.caption.monospacedDigit())
@@ -69,7 +69,7 @@ struct ScheduleView: View {
                 .frame(width: 90, alignment: .trailing)
             Text(summary.endBalance.asWholeCurrency)
                 .font(.caption.weight(.medium).monospacedDigit())
-                .foregroundStyle(.white.opacity(0.85))
+                .foregroundStyle(Theme.text.opacity(0.85))
                 .frame(width: 100, alignment: .trailing)
         }
         .padding(.vertical, 9)

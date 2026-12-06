@@ -23,13 +23,7 @@ struct HeroCard: View {
                     .font(.system(size: 46, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .contentTransition(.numericText(value: result.totalMonthly))
-                    .foregroundStyle(
-                        LinearGradient(
-                            colors: [Theme.accent, Theme.accentSecondary],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
+                    .foregroundStyle(Theme.accent)
                     .minimumScaleFactor(0.6)
                     .lineLimit(1)
 
@@ -58,20 +52,8 @@ struct HeroCard: View {
             }
         }
         .padding(20)
-        .background(Theme.heroGradient)
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(
-                    LinearGradient(
-                        colors: [Theme.accent.opacity(0.35), Theme.cardBorder],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 1
-                )
-        )
-        .shadow(color: Theme.accent.opacity(0.12), radius: 24, y: 12)
+        .background(Theme.cardElevated)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private func heroStat(title: String, value: String, isLast: Bool = false) -> some View {
@@ -81,7 +63,7 @@ struct HeroCard: View {
                 .foregroundStyle(Theme.textSecondary)
             Text(value)
                 .font(.subheadline.weight(.semibold).monospacedDigit())
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.text)
         }
         .frame(maxWidth: .infinity)
         .padding(.trailing, isLast ? 0 : 8)

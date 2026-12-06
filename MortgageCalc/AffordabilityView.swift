@@ -54,13 +54,7 @@ struct AffordabilityView: View {
                         .font(.system(size: 46, weight: .bold, design: .rounded))
                         .monospacedDigit()
                         .contentTransition(.numericText(value: result.maxHomePrice))
-                        .foregroundStyle(
-                            LinearGradient(
-                                colors: [Theme.accent, Theme.accentSecondary],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
+                        .foregroundStyle(Theme.accent)
                         .minimumScaleFactor(0.6)
                         .lineLimit(1)
 
@@ -96,20 +90,8 @@ struct AffordabilityView: View {
             }
         }
         .padding(20)
-        .background(Theme.heroGradient)
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(
-                    LinearGradient(
-                        colors: [Theme.accentSecondary.opacity(0.35), Theme.cardBorder],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 1
-                )
-        )
-        .shadow(color: Theme.accentSecondary.opacity(0.12), radius: 24, y: 12)
+        .background(Theme.cardElevated)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private var limitText: String {
@@ -130,7 +112,7 @@ struct AffordabilityView: View {
                 .foregroundStyle(Theme.textSecondary)
             Text(value)
                 .font(.subheadline.weight(.semibold).monospacedDigit())
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.text)
         }
         .frame(maxWidth: .infinity)
         .padding(.trailing, isLast ? 0 : 8)
@@ -234,7 +216,7 @@ struct AffordabilityView: View {
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
-                        .background(isSelected ? Theme.accent.opacity(0.18) : Color.white.opacity(0.05))
+                        .background(isSelected ? Theme.accent.opacity(0.18) : Theme.chipFill)
                         .foregroundStyle(isSelected ? Theme.accent : Theme.textSecondary)
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
@@ -260,7 +242,7 @@ struct AffordabilityView: View {
                 .foregroundStyle(Theme.textSecondary)
             Text("\(value.formatted(.number.precision(.fractionLength(1))))% of \(cap.formatted(.number.precision(.fractionLength(0))))%")
                 .font(.subheadline.weight(.semibold).monospacedDigit())
-                .foregroundStyle(value > cap + 0.05 ? Theme.danger : .white)
+                .foregroundStyle(value > cap + 0.05 ? Theme.danger : Theme.text)
         }
         .frame(maxWidth: .infinity)
         .padding(.trailing, isLast ? 0 : 8)
@@ -302,7 +284,7 @@ struct AffordabilityView: View {
                 .foregroundStyle(Theme.textSecondary)
             Text(value)
                 .font(.subheadline.weight(.semibold).monospacedDigit())
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.text)
         }
         .frame(maxWidth: .infinity)
         .padding(.trailing, isLast ? 0 : 8)
@@ -328,7 +310,7 @@ struct AffordabilityView: View {
             Slice(
                 name: remainder >= 0 ? "Everything else" : "Shortfall",
                 amount: abs(remainder),
-                color: remainder >= 0 ? Color.white.opacity(0.25) : Theme.danger,
+                color: remainder >= 0 ? Theme.text.opacity(0.2) : Theme.danger,
                 inBar: remainder >= 0
             ),
         ]
@@ -359,7 +341,7 @@ struct AffordabilityView: View {
                             .frame(width: 8, height: 8)
                         Text(slice.name)
                             .font(.subheadline)
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Theme.text)
                         Spacer()
                         VStack(alignment: .trailing, spacing: 1) {
                             Text(slice.amount.asCurrency)
@@ -397,7 +379,7 @@ struct AffordabilityView: View {
                 .foregroundStyle(Theme.background)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 14)
-                .background(Theme.accentGradient)
+                .background(Theme.accent)
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -422,5 +404,4 @@ struct AffordabilityView: View {
                 .padding(.horizontal, 16)
         }
     }
-    .preferredColorScheme(.dark)
 }

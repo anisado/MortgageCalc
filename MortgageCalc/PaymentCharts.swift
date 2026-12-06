@@ -137,7 +137,7 @@ struct TermComparisonView: View {
                     x: .value("Term", "\(row.id) yr"),
                     y: .value("Monthly", row.monthly)
                 )
-                .foregroundStyle(row.id == inputs.loanTermYears ? Theme.accent : Color.white.opacity(0.15))
+                .foregroundStyle(row.id == inputs.loanTermYears ? Theme.accent : Theme.text.opacity(0.15))
                 .cornerRadius(6)
                 .annotation(position: .top) {
                     Text(row.monthly.asWholeCurrency)
@@ -168,7 +168,7 @@ struct TermComparisonView: View {
                         HStack(spacing: 10) {
                             Text("\(row.id) yr")
                                 .font(.subheadline.weight(.semibold).monospacedDigit())
-                                .foregroundStyle(row.id == inputs.loanTermYears ? Theme.accent : .white)
+                                .foregroundStyle(row.id == inputs.loanTermYears ? Theme.accent : Theme.text)
                                 .frame(width: 48, alignment: .leading)
 
                             // Interest relative to the most expensive term.
@@ -183,7 +183,7 @@ struct TermComparisonView: View {
                             VStack(alignment: .trailing, spacing: 1) {
                                 Text("\(row.totalInterest.asWholeCurrency) interest")
                                     .font(.caption.weight(.medium).monospacedDigit())
-                                    .foregroundStyle(.white)
+                                    .foregroundStyle(Theme.text)
                                 if row.id != 30, let longest = rows.last {
                                     Text("saves \((longest.totalInterest - row.totalInterest).asWholeCurrency)")
                                         .font(.caption2.monospacedDigit())

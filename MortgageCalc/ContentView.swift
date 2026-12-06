@@ -20,6 +20,8 @@ struct ContentView: View {
     @State private var isFetchingRate = false
     @State private var rateError: String?
     @State private var shareItem: ShareItem?
+    @State private var showSettings = false
+    @AppStorage("appTheme") private var appTheme: AppTheme = .system
     @FocusState private var zipFocused: Bool
 
     private struct ShareItem: Identifiable {
@@ -57,7 +59,6 @@ struct ContentView: View {
         NavigationStack {
             ZStack {
                 Theme.background.ignoresSafeArea()
-                ambientGlow
 
                 VStack(spacing: 0) {
                     modePicker
@@ -102,7 +103,15 @@ struct ContentView: View {
                 ToolbarItem(placement: .principal) {
                     Text("PayMyMortgage")
                         .font(.headline)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.text)
+                }
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        showSettings = true
+                    } label: {
+                        Image(systemName: "gearshape")
+                            .foregroundStyle(Theme.textSecondary)
+                    }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -124,26 +133,13 @@ struct ContentView: View {
             .sheet(item: $shareItem) { item in
                 ShareSheet(items: [item.url])
             }
+            .sheet(isPresented: $showSettings) {
+                SettingsView(onResetInputs: resetInputs)
+            }
         }
         .tint(Theme.accent)
-        .preferredColorScheme(.dark)
-    }
-
-    // Soft colored glows behind the content for depth.
-    private var ambientGlow: some View {
-        ZStack {
-            Circle()
-                .fill(Theme.accent.opacity(0.14))
-                .frame(width: 340)
-                .blur(radius: 90)
-                .offset(x: -120, y: -320)
-            Circle()
-                .fill(Theme.accentSecondary.opacity(0.10))
-                .frame(width: 300)
-                .blur(radius: 90)
-                .offset(x: 140, y: -140)
-        }
-        .allowsHitTesting(false)
+        .onAppear { applyInterfaceStyle(appTheme) }
+        .onChange(of: appTheme) { _, newValue in applyInterfaceStyle(newValue) }
     }
 
     private var sectionPicker: some View {
@@ -162,6 +158,16 @@ struct ContentView: View {
             }
         }
         .pickerStyle(.segmented)
+    }
+
+    // Restores every mode's inputs to their shipped defaults.
+    private func resetInputs() {
+        withAnimation(.snappy) {
+            inputs = MortgageInputs()
+            affordInputs = AffordabilityInputs()
+            refiInputs = RefinanceInputs()
+            payoffInputs = PayoffInputs()
+        }
     }
 
     // Applies the affordable price to the payment calculator and flips back.
@@ -273,7 +279,7 @@ struct ContentView: View {
             HStack(spacing: 10) {
                 Label("Estimate by Zip", systemImage: "mappin.and.ellipse")
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text)
                 Spacer()
                 TextField("ZIP", text: $zipText)
                     .focused($zipFocused)
@@ -282,9 +288,9 @@ struct ContentView: View {
                     .frame(width: 80)
                     .multilineTextAlignment(.center)
                     .font(.subheadline.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text)
                     .padding(.vertical, 8)
-                    .background(Color.white.opacity(0.05))
+                    .background(Theme.chipFill)
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .onSubmit(lookupZip)
 
@@ -366,7 +372,7 @@ struct ContentView: View {
             HStack {
                 Label("Loan Term", systemImage: "calendar")
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text)
                 Spacer()
             }
             HStack(spacing: 8) {
@@ -379,7 +385,7 @@ struct ContentView: View {
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
-                        .background(isSelected ? Theme.accent.opacity(0.18) : Color.white.opacity(0.05))
+                        .background(isSelected ? Theme.accent.opacity(0.18) : Theme.chipFill)
                         .foregroundStyle(isSelected ? Theme.accent : Theme.textSecondary)
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }

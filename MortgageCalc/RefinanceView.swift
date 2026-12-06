@@ -115,15 +115,7 @@ struct RefinanceView: View {
                     .font(.system(size: 46, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .contentTransition(.numericText(value: abs(result.monthlySavings)))
-                    .foregroundStyle(
-                        LinearGradient(
-                            colors: result.monthlySavings >= 0
-                                ? [Theme.accent, Theme.accentSecondary]
-                                : [Theme.danger, Theme.gold],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
+                    .foregroundStyle(result.monthlySavings >= 0 ? Theme.accent : Theme.danger)
                     .minimumScaleFactor(0.6)
                     .lineLimit(1)
 
@@ -173,20 +165,8 @@ struct RefinanceView: View {
             }
         }
         .padding(20)
-        .background(Theme.heroGradient)
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(
-                    LinearGradient(
-                        colors: [Theme.gold.opacity(0.35), Theme.cardBorder],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 1
-                )
-        )
-        .shadow(color: Theme.gold.opacity(0.12), radius: 24, y: 12)
+        .background(Theme.cardElevated)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private var verdictText: String {
@@ -237,7 +217,7 @@ struct RefinanceView: View {
                 .foregroundStyle(Theme.textSecondary)
             Text(value)
                 .font(.subheadline.weight(.semibold).monospacedDigit())
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.text)
         }
         .frame(maxWidth: .infinity)
         .padding(.trailing, isLast ? 0 : 8)
@@ -279,7 +259,7 @@ struct RefinanceView: View {
                             .font(.subheadline.weight(.semibold))
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 8)
-                            .background(isSelected ? Theme.accent.opacity(0.18) : Color.white.opacity(0.05))
+                            .background(isSelected ? Theme.accent.opacity(0.18) : Theme.chipFill)
                             .foregroundStyle(isSelected ? Theme.accent : Theme.textSecondary)
                             .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
@@ -308,7 +288,7 @@ struct RefinanceView: View {
                                 .font(.subheadline.weight(.semibold))
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 8)
-                                .background(isSelected ? Theme.danger.opacity(0.18) : Color.white.opacity(0.05))
+                                .background(isSelected ? Theme.danger.opacity(0.18) : Theme.chipFill)
                                 .foregroundStyle(isSelected ? Theme.danger : Theme.textSecondary)
                                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         }
@@ -447,7 +427,7 @@ struct RefinanceView: View {
             Toggle(isOn: $inputs.rollCostsIntoLoan) {
                 Label("Roll costs into the loan", systemImage: "arrow.up.doc.fill")
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text)
             }
             .tint(Theme.accent)
 
@@ -468,7 +448,7 @@ struct RefinanceView: View {
             HStack {
                 Label("New Term", systemImage: "calendar")
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text)
                 Spacer()
             }
             HStack(spacing: 8) {
@@ -481,7 +461,7 @@ struct RefinanceView: View {
                         .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 8)
-                        .background(isSelected ? Theme.accent.opacity(0.18) : Color.white.opacity(0.05))
+                        .background(isSelected ? Theme.accent.opacity(0.18) : Theme.chipFill)
                         .foregroundStyle(isSelected ? Theme.accent : Theme.textSecondary)
                         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
@@ -558,7 +538,7 @@ struct RefinanceView: View {
                 .frame(width: 95, alignment: .trailing)
             Text(new)
                 .font(.subheadline.weight(.semibold).monospacedDigit())
-                .foregroundStyle(highlight ? (result.lifetimeSavings >= 0 ? Theme.accent : Theme.danger) : .white)
+                .foregroundStyle(highlight ? (result.lifetimeSavings >= 0 ? Theme.accent : Theme.danger) : Theme.text)
                 .frame(width: 95, alignment: .trailing)
         }
         .padding(.vertical, 2)
@@ -714,5 +694,4 @@ struct RefinanceView: View {
             .padding(.horizontal, 16)
         }
     }
-    .preferredColorScheme(.dark)
 }

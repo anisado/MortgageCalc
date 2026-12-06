@@ -46,13 +46,7 @@ struct PayoffView: View {
                         .font(.system(size: 46, weight: .bold, design: .rounded))
                         .monospacedDigit()
                         .contentTransition(.numericText(value: result.interestSaved))
-                        .foregroundStyle(
-                            LinearGradient(
-                                colors: [Theme.accent, Theme.accentSecondary],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
+                        .foregroundStyle(Theme.accent)
                         .minimumScaleFactor(0.6)
                         .lineLimit(1)
 
@@ -87,20 +81,8 @@ struct PayoffView: View {
             }
         }
         .padding(20)
-        .background(Theme.heroGradient)
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .strokeBorder(
-                    LinearGradient(
-                        colors: [Theme.accent.opacity(0.35), Theme.cardBorder],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 1
-                )
-        )
-        .shadow(color: Theme.accent.opacity(0.12), radius: 24, y: 12)
+        .background(Theme.cardElevated)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private var monthsEarlyLabel: String {
@@ -118,7 +100,7 @@ struct PayoffView: View {
                 .foregroundStyle(Theme.textSecondary)
             Text(value)
                 .font(.subheadline.weight(.semibold).monospacedDigit())
-                .foregroundStyle(.white)
+                .foregroundStyle(Theme.text)
         }
         .frame(maxWidth: .infinity)
         .padding(.trailing, isLast ? 0 : 8)
@@ -171,7 +153,7 @@ struct PayoffView: View {
             Toggle(isOn: $inputs.biweekly) {
                 Label("Biweekly plan", systemImage: "calendar.badge.clock")
                     .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(Theme.text)
             }
             .tint(Theme.accent)
 
@@ -387,5 +369,4 @@ struct PayoffView: View {
                 .padding(.horizontal, 16)
         }
     }
-    .preferredColorScheme(.dark)
 }

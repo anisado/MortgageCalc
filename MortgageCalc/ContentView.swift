@@ -59,36 +59,42 @@ struct ContentView: View {
                 Theme.background.ignoresSafeArea()
                 ambientGlow
 
-                ScrollView {
-                    VStack(spacing: 16) {
-                        modePicker
+                VStack(spacing: 0) {
+                    modePicker
+                        .padding(.horizontal, 16)
+                        .padding(.top, 4)
+                        .padding(.bottom, 10)
+                        .background(Theme.background)
 
-                        switch mode {
-                        case .payment:
-                            HeroCard(inputs: inputs, result: result)
-                            inputsCard
-                            sectionPicker
-                            sectionContent
-                                .padding(.bottom, 24)
-                        case .affordability:
-                            AffordabilityView(loan: $inputs, inputs: $affordInputs, onApply: applyAffordability)
-                        case .refinance:
-                            RefinanceView(
-                                inputs: $refiInputs,
-                                purchaseLoan: inputs,
-                                marketRate: marketRate,
-                                isFetchingRate: isFetchingRate,
-                                rateError: rateError,
-                                onFetchRate: fetchMarketRate
-                            )
-                        case .payoff:
-                            PayoffView(loan: inputs, baseline: result, inputs: $payoffInputs)
+                    ScrollView {
+                        VStack(spacing: 16) {
+                            switch mode {
+                            case .payment:
+                                HeroCard(inputs: inputs, result: result)
+                                inputsCard
+                                sectionPicker
+                                sectionContent
+                                    .padding(.bottom, 24)
+                            case .affordability:
+                                AffordabilityView(loan: $inputs, inputs: $affordInputs, onApply: applyAffordability)
+                            case .refinance:
+                                RefinanceView(
+                                    inputs: $refiInputs,
+                                    purchaseLoan: inputs,
+                                    marketRate: marketRate,
+                                    isFetchingRate: isFetchingRate,
+                                    rateError: rateError,
+                                    onFetchRate: fetchMarketRate
+                                )
+                            case .payoff:
+                                PayoffView(loan: inputs, baseline: result, inputs: $payoffInputs)
+                            }
                         }
+                        .padding(.horizontal, 16)
+                        .padding(.top, 6)
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 8)
+                    .scrollIndicators(.hidden)
                 }
-                .scrollIndicators(.hidden)
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.hidden, for: .navigationBar)

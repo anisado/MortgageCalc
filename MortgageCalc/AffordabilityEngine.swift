@@ -158,7 +158,16 @@ enum AffordabilityEngine {
         let tax = price * l.propertyTaxRate / 100 / 12
         let insurance = price * a.insuranceRate / 100 / 12
         let ltv = price > 0 ? loan / price * 100 : 0
-        let pmi = ltv > 80 ? loan * l.pmiAnnualRate / 100 / 12 : 0
+        // PMI band from the candidate's own LTV — not the payment inputs',
+        // whose band can shift when the affordable price is applied back.
+        let pmiBand: Double
+        switch ltv {
+        case ..<85: pmiBand = 0.30
+        case ..<90: pmiBand = 0.45
+        case ..<95: pmiBand = 0.60
+        default: pmiBand = 0.75
+        }
+        let pmi = ltv > 80 ? loan * pmiBand / 100 / 12 : 0
 
         return pi + tax + insurance + l.monthlyHOA + pmi
     }

@@ -109,7 +109,7 @@ struct ContentView: View {
                                     marketRate: marketRate,
                                     isFetchingRate: isFetchingRate,
                                     rateError: rateError,
-                                    onFetchRate: fetchMarketRate,
+                                    onFetchRate: { fetchMarketRate() },
                                     budgetWarning: isOverBudget
                                         ? "The Payment-mode home is \((inputs.homePrice - affordability.maxHomePrice).asWholeCurrency) over your affordability estimate — a lower rate may bring it under budget."
                                         : nil,
@@ -177,7 +177,7 @@ struct ContentView: View {
         .onAppear {
             applyInterfaceStyle(appTheme)
             if autoFetchRate && marketRate == nil && !isFetchingRate {
-                fetchMarketRate()
+                fetchMarketRate(apply: true)
             }
         }
         .onChange(of: appTheme) { _, newValue in applyInterfaceStyle(newValue) }
@@ -240,7 +240,9 @@ struct ContentView: View {
     // Applies the affordable price to the payment calculator and flips back.
     private func applyAffordability() {
         let affordability = AffordabilityEngine.calculate(affordability: affordInputs, loan: inputs)
-        let price = min(2_500_000, (affordability.maxHomePrice / 5_000).rounded() * 5_000)
+        // Snap DOWN to the $5K step — rounding to nearest can land above the
+        // estimate and leave the over-budget flag on.
+        let price = min(2_500_000, (affordability.maxHomePrice / 5_000).rounded(.down) * 5_000)
         let downPercent = price > 0 ? min(affordInputs.downPaymentSaved, price) / price * 100 : 0
         withAnimation(.snappy) {
             inputs.homePrice = price
@@ -398,18 +400,21 @@ struct ContentView: View {
             marketRate: marketRate,
             isFetching: isFetchingRate,
             error: rateError,
-            onFetch: fetchMarketRate,
+            onFetch: { fetchMarketRate() },
             onUse: { inputs.interestRate = $0 }
         )
     }
 
-    private func fetchMarketRate() {
+    private func fetchMarketRate(apply: Bool = false) {
         isFetchingRate = true
         rateError = nil
         Task {
             do {
                 let fetched = try await MarketRateService.fetchLatest30YearFixed()
                 marketRate = fetched
+                if apply {
+                    inputs.interestRate = fetched.rate
+                }
             } catch {
                 rateError = "Couldn't fetch the latest rate — check your connection and try again."
             }

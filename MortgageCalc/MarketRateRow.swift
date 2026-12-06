@@ -50,7 +50,7 @@ struct MarketRateRow: View {
                     Spacer()
                     Button {
                         withAnimation(.snappy) {
-                            onUse((marketRate.rate * 8).rounded() / 8)
+                            onUse(marketRate.rate)
                         }
                     } label: {
                         Text("Use It")

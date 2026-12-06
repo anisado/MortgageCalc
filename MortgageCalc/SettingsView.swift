@@ -74,7 +74,7 @@ struct SettingsView: View {
                 } header: {
                     Text("Market Rate")
                 } footer: {
-                    Text("Automatically pulls the latest weekly 30-year fixed average when the app opens. You'll still tap \"Use It\" to apply it.")
+                    Text("Automatically pulls the latest weekly 30-year fixed average and applies it as your interest rate when the app opens.")
                 }
 
                 Section {

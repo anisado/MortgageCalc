@@ -31,6 +31,9 @@ struct AffordabilityView: View {
     var body: some View {
         VStack(spacing: 16) {
             heroCard
+            if result.maxHomePrice > 0 {
+                applyButton
+            }
             if isOverBudget {
                 BudgetWarningBanner(
                     detail: "The \(loan.homePrice.asWholeCurrency) home in Payment mode is \((loan.homePrice - result.maxHomePrice).asWholeCurrency) over this estimate.",
@@ -44,7 +47,6 @@ struct AffordabilityView: View {
             if result.maxHomePrice > 0 {
                 AffordabilityCurveView(loan: loan, inputs: inputs, result: result)
                 incomeSplitCard
-                applyButton
             }
             disclaimer
                 .padding(.bottom, 24)

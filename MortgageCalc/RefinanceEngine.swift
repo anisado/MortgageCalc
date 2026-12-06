@@ -168,7 +168,13 @@ enum RefinanceEngine {
         }
 
         // Highest new rate that still leaves the refi ahead at the stay horizon.
-        let targetRate = solveTargetRate { net(newRate: $0)[stayMonths] }
+        // Only the horizon month matters here, so skip the month-by-month arrays.
+        let targetRate = solveTargetRate { rate in
+            let pi = payment(principal: newLoan, annualRate: rate, months: newMonths)
+            let newInterestAtStay = interestPaid(
+                principal: newLoan, annualRate: rate, payment: pi, through: stayMonths)
+            return currentInterestByMonth[stayMonths] - newInterestAtStay - effectiveCosts
+        }
 
         let verdict: RefinanceVerdict
         if staySavings > 0 {
@@ -277,6 +283,20 @@ enum RefinanceEngine {
             result.append(paid)
         }
         return result
+    }
+
+    /// Interest paid through `months` on a loan paying `payment` per month.
+    private static func interestPaid(principal: Double, annualRate: Double,
+                                     payment: Double, through months: Int) -> Double {
+        let r = annualRate / 100 / 12
+        var balance = principal
+        var paid = 0.0
+        for _ in 0..<months where balance > 0.005 {
+            let interest = balance * r
+            paid += interest
+            balance = max(0, balance - (payment - interest))
+        }
+        return paid
     }
 
     /// Binary search for the highest new rate where `netSavings` (as a function

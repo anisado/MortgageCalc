@@ -167,7 +167,13 @@ struct ContentView: View {
                 }
             }
             .sheet(item: $shareItem) { item in
-                ShareSheet(items: [item.url])
+                // The report holds salary and loan figures — remove it as soon
+                // as it's sent, or when the sheet closes without sending.
+                ShareSheet(items: [item.url]) {
+                    try? FileManager.default.removeItem(at: item.url)
+                    shareItem = nil
+                }
+                .onDisappear { try? FileManager.default.removeItem(at: item.url) }
             }
             .sheet(isPresented: $showSettings) {
                 SettingsView(onResetInputs: resetInputs)

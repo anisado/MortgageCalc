@@ -159,6 +159,16 @@ struct RefinanceEngineTests {
         #expect(result.monthsRemaining == 300)
     }
 
+    @Test func rolledInPointsAreChargedOnTheNewLoan() {
+        var inputs = RefinanceInputs()
+        inputs.pointsPercent = 1
+        #expect(RefinanceEngine.calculate(inputs: inputs).pointsCost == 3_500)
+        inputs.rollCostsIntoLoan = true
+        let result = RefinanceEngine.calculate(inputs: inputs)
+        #expect(abs(result.pointsCost - result.newLoanAmount * 0.01) < 0.01)
+        #expect(abs(result.newLoanAmount - (350_000 + 6_000 + result.pointsCost)) < 0.01)
+    }
+
     @Test func rolledCostsStartTheNetPositionAtMinusCosts() {
         var inputs = RefinanceInputs()
         inputs.rollCostsIntoLoan = true

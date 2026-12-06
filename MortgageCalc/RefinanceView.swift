@@ -150,13 +150,10 @@ struct RefinanceView: View {
         }
     }
 
-    /// The resolved current balance — direct entry or derived from original terms.
-    private var resolvedBalance: Double { result.currentBalance }
-
     /// e.g. "1.50% · $5,250" — points percent plus its dollar cost.
     private var pointsLabel: String {
         if inputs.pointsPercent <= 0 { return "None" }
-        let dollars = resolvedBalance * inputs.pointsPercent / 100
+        let dollars = result.pointsCost
         return "\(inputs.pointsPercent.formatted(.number.precision(.fractionLength(2))))% · \(dollars.asWholeCurrency)"
     }
 
@@ -189,8 +186,8 @@ struct RefinanceView: View {
                 Spacer()
                 Button {
                     withAnimation(.snappy) {
-                        inputs.currentBalance = min(2_000_000, max(10_000, (purchaseLoan.loanAmount / 5_000).rounded() * 5_000))
-                        inputs.currentRate = (purchaseLoan.interestRate * 8).rounded() / 8
+                        inputs.currentBalance = min(2_000_000, max(10_000, purchaseLoan.loanAmount))
+                        inputs.currentRate = purchaseLoan.interestRate
                         inputs.yearsRemaining = Double(purchaseLoan.loanTermYears)
                         inputs.deriveFromOriginal = false
                     }

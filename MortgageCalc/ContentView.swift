@@ -432,6 +432,7 @@ struct ContentView: View {
                 marketRate = fetched
                 if apply {
                     inputs.interestRate = fetched.rate
+                    refiInputs.currentRate = fetched.rate
                 }
             } catch {
                 rateError = "Couldn't fetch the latest rate — check your connection and try again."

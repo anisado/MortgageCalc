@@ -58,6 +58,8 @@ struct RefinanceResult {
     let currentRemainingInterest: Double // interest left to pay on the current loan
     let newTotalInterest: Double         // interest over the whole new loan
     let lifetimeSavings: Double          // currentRemainingInterest - (newInterest + costs)
+    /// Dollar cost of the discount points on the new loan amount.
+    let pointsCost: Double
     /// Fees + points − lender credit, floored at zero.
     let effectiveClosingCosts: Double
     /// First month the refi is ahead of the current loan — interest saved so
@@ -119,9 +121,14 @@ enum RefinanceEngine {
         }
         let newMonths = max(1, i.newTermYears * 12)
 
-        // Fixed fees + points on the loan amount − lender credit.
-        let feeCosts = i.closingCosts + balance * i.pointsPercent / 100
-        let effectiveCosts = max(0, feeCosts - i.lenderCredit)
+        // Fixed fees + points on the new loan amount − lender credit. Rolling
+        // the costs in grows the loan the points are charged on, so solve
+        // newLoan = balance + fees − credit + points% × newLoan.
+        let pointsRate = i.pointsPercent / 100
+        let rolledLoan = (balance + i.closingCosts - i.lenderCredit) / (1 - pointsRate)
+        let pointsBase = i.rollCostsIntoLoan ? max(balance, rolledLoan) : balance
+        let pointsCost = pointsBase * pointsRate
+        let effectiveCosts = max(0, i.closingCosts + pointsCost - i.lenderCredit)
 
         let currentPI = payment(principal: balance, annualRate: i.currentRate, months: monthsRemaining)
         let newLoan = balance + (i.rollCostsIntoLoan ? effectiveCosts : 0)
@@ -197,6 +204,7 @@ enum RefinanceEngine {
             currentRemainingInterest: currentInterest,
             newTotalInterest: newInterest,
             lifetimeSavings: lifetimeSavings,
+            pointsCost: pointsCost,
             effectiveClosingCosts: effectiveCosts,
             breakEvenMonths: breakEvenMonths,
             staySavings: staySavings,

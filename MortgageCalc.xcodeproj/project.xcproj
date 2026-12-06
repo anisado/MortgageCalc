@@ -63,8 +63,7 @@
         "SWIFT_VERSION": "5.0",
         "TARGETED_DEVICE_FAMILY": "1,2",
       },
-    },
-    {
+    }, {
       "name": "MortgageCalcTests",
       "id": "425C260930C3F8BE003FF571",
       "product": "Products/MortgageCalcTests.xctest",

@@ -130,6 +130,106 @@ private func sectionLabel(_ text: String) -> some View {
 
 // MARK: - Lightweight ink-styled charts (print-friendly, no dark theme)
 
+/// Y-axis range rounded out to "nice" tick values (1 / 2 / 2.5 / 5 × 10ⁿ).
+/// Always includes zero so areas are drawn from a true baseline.
+private struct AxisScale {
+    let lo: Double
+    let hi: Double
+    let ticks: [Double]
+
+    init(_ values: [Double], targetTicks: Int = 4) {
+        let minValue = min(0, values.min() ?? 0)
+        let maxValue = max(values.max() ?? 0, minValue + 100)
+        let raw = (maxValue - minValue) / Double(targetTicks)
+        let magnitude = pow(10, floor(log10(raw)))
+        let step = [1, 2, 2.5, 5, 10].map { $0 * magnitude }.first { $0 >= raw } ?? raw
+        lo = (minValue / step).rounded(.down) * step
+        hi = (maxValue / step).rounded(.up) * step
+        ticks = Array(stride(from: lo, through: hi + step / 2, by: step))
+    }
+}
+
+/// A label on the x-axis at a 0–1 fraction of the plot width.
+private struct AxisLabel: Identifiable {
+    var id: String { text }
+    let fraction: Double
+    let text: String
+}
+
+/// Short axis currency: "$350K", "$1.25M", "-$6K".
+private func compactCurrency(_ value: Double) -> String {
+    let sign = value < 0 ? "-" : ""
+    let amount = abs(value)
+    let trim: (Double) -> String = { $0.formatted(.number.precision(.fractionLength(0...2))) }
+    if amount >= 1_000_000 { return "\(sign)$\(trim(amount / 1_000_000))M" }
+    if amount >= 1_000 { return "\(sign)$\(trim(amount / 1_000))K" }
+    return "\(sign)$\(trim(amount))"
+}
+
+/// Year labels for a time axis. `firstYear` is the year at the left edge
+/// (0 = today, 1 = the first loan year) and `lastYear` the one at the right.
+private func yearLabels(firstYear: Int, lastYear: Int) -> [AxisLabel] {
+    let span = lastYear - firstYear
+    guard span > 0 else { return [] }
+    let step = span <= 10 ? 2 : (span <= 30 ? 5 : 10)
+    var years = [firstYear]
+    years += stride(from: step, through: lastYear, by: step).filter { $0 - firstYear >= max(2, step / 2) }
+    return years.map { year in
+        AxisLabel(
+            fraction: Double(year - firstYear) / Double(span),
+            text: year == 0 ? "Now" : "Yr \(year)"
+        )
+    }
+}
+
+/// Wraps a plot with a labeled y-axis (gridlines + dollar ticks) and x-axis labels.
+private struct ChartFrame<Plot: View>: View {
+    let scale: AxisScale
+    let xLabels: [AxisLabel]
+    @ViewBuilder var plot: Plot
+
+    var body: some View {
+        GeometryReader { geo in
+            let gutter: CGFloat = 40, top: CGFloat = 5, footer: CGFloat = 14
+            let w = geo.size.width - gutter
+            let h = geo.size.height - top - footer
+            ZStack(alignment: .topLeading) {
+                ForEach(scale.ticks, id: \.self) { tick in
+                    let y = top + h * CGFloat(1 - (tick - scale.lo) / (scale.hi - scale.lo))
+                    Path { p in
+                        p.move(to: CGPoint(x: gutter, y: y))
+                        p.addLine(to: CGPoint(x: gutter + w, y: y))
+                    }
+                    .stroke(Ink.secondary.opacity(tick == 0 ? 0.55 : 0.18), lineWidth: tick == 0 ? 0.8 : 0.5)
+                    Text(compactCurrency(tick))
+                        .font(.system(size: 7))
+                        .monospacedDigit()
+                        .foregroundStyle(Ink.secondary)
+                        .frame(width: gutter - 6, alignment: .trailing)
+                        .position(x: (gutter - 6) / 2, y: y)
+                }
+                ForEach(xLabels) { label in
+                    let x = gutter + w * CGFloat(label.fraction)
+                    Path { p in
+                        p.move(to: CGPoint(x: x, y: top + h))
+                        p.addLine(to: CGPoint(x: x, y: top + h + 3))
+                    }
+                    .stroke(Ink.secondary.opacity(0.55), lineWidth: 0.8)
+                    Text(label.text)
+                        .font(.system(size: 7))
+                        .monospacedDigit()
+                        .foregroundStyle(Ink.secondary)
+                        .fixedSize()
+                        .position(x: x, y: top + h + 9)
+                }
+                plot
+                    .frame(width: w, height: h)
+                    .offset(x: gutter, y: top)
+            }
+        }
+    }
+}
+
 /// One plotted line (optionally filled underneath). `xs` are x positions as
 /// 0–1 fractions so series with different spans share a common time axis.
 private struct ChartSeries {
@@ -139,19 +239,19 @@ private struct ChartSeries {
     var xs: [Double]? = nil
 }
 
-/// Multi-series line/area chart scaled to its own min/max.
+/// Multi-series line/area chart drawn against a shared y-axis scale.
 private struct SeriesChart: View {
     let series: [ChartSeries]
-    var zeroLine = false
+    let scale: AxisScale
     /// Dashed vertical marker at this x-fraction, with a dot on series[0].
     var markerFraction: Double? = nil
+    /// Caption drawn beside the marker dot.
+    var markerLabel: String? = nil
 
     var body: some View {
         GeometryReader { geo in
-            let all = series.flatMap(\.values)
-            let lo = min(0, all.min() ?? 0)
-            let hi = max(all.max() ?? 1, lo + 1)
-            let range = hi - lo
+            let lo = scale.lo
+            let range = scale.hi - scale.lo
             let w = geo.size.width, h = geo.size.height
             let point: (ChartSeries, Int) -> CGPoint = { s, i in
                 let n = s.values.count
@@ -162,14 +262,6 @@ private struct SeriesChart: View {
                 )
             }
             ZStack {
-                if zeroLine, lo < 0, hi > 0 {
-                    let y0 = h * CGFloat(1 - (0 - lo) / range)
-                    Path { p in
-                        p.move(to: CGPoint(x: 0, y: y0))
-                        p.addLine(to: CGPoint(x: w, y: y0))
-                    }
-                    .stroke(Ink.secondary.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                }
                 ForEach(Array(series.enumerated()), id: \.offset) { _, s in
                     let n = s.values.count
                     if s.fill {
@@ -207,6 +299,19 @@ private struct SeriesChart: View {
                         .fill(Ink.text)
                         .frame(width: 7, height: 7)
                         .position(x: x, y: y)
+                    if let markerLabel {
+                        // Zero-width frame: the text hangs off the marker without
+                        // needing its measured width. Up-left or down-right keeps
+                        // it clear of a rising line.
+                        let onLeft = f > 0.2
+                        Text(markerLabel)
+                            .font(.system(size: 8, weight: .semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(Ink.text)
+                            .fixedSize()
+                            .frame(width: 0, alignment: onLeft ? .trailing : .leading)
+                            .position(x: x + (onLeft ? -7 : 7), y: min(h - 6, max(6, y + (onLeft ? -9 : 9))))
+                    }
                 }
             }
         }
@@ -219,11 +324,12 @@ private struct StackedArea: View {
     let top: [Double]
     let bottomColor: Color
     let topColor: Color
+    let scale: AxisScale
 
     var body: some View {
         GeometryReader { geo in
             let n = min(bottom.count, top.count)
-            let hi = max(zip(bottom, top).map(+).max() ?? 1, 1)
+            let hi = scale.hi
             let w = geo.size.width, h = geo.size.height
             let pt: (Int, Double) -> CGPoint = { i, v in
                 CGPoint(
@@ -384,16 +490,20 @@ struct ReportSummaryPage: View {
             }
 
             ChartBlock(
-                title: "Principal vs Interest over time",
+                title: "Principal vs Interest paid each year",
                 legend: [("Interest", Ink.gold), ("Principal", Ink.accent)],
-                height: 105
+                height: 120
             ) {
-                StackedArea(
-                    bottom: result.yearly.map(\.interestPaid),
-                    top: result.yearly.map(\.principalPaid),
-                    bottomColor: Ink.gold,
-                    topColor: Ink.accent
-                )
+                let scale = AxisScale(result.yearly.map { $0.interestPaid + $0.principalPaid })
+                ChartFrame(scale: scale, xLabels: yearLabels(firstYear: 1, lastYear: result.yearly.count)) {
+                    StackedArea(
+                        bottom: result.yearly.map(\.interestPaid),
+                        top: result.yearly.map(\.principalPaid),
+                        bottomColor: Ink.gold,
+                        topColor: Ink.accent,
+                        scale: scale
+                    )
+                }
             }
             .padding(.top, 12)
         }
@@ -428,6 +538,15 @@ struct ReportAffordabilityPage: View {
             var a = inputs
             a.annualIncome = Self.minSalary + Double(i) * (Self.maxSalary - Self.minSalary) / 15
             return AffordabilityEngine.calculate(affordability: a, loan: loan).maxHomePrice
+        }
+    }
+
+    private var salaryLabels: [AxisLabel] {
+        [Self.minSalary, 100_000, 200_000, 300_000, 400_000, Self.maxSalary].map { salary in
+            AxisLabel(
+                fraction: (salary - Self.minSalary) / (Self.maxSalary - Self.minSalary),
+                text: compactCurrency(salary)
+            )
         }
     }
 
@@ -484,14 +603,20 @@ struct ReportAffordabilityPage: View {
             }
 
             ChartBlock(
-                title: "Max price by salary — marker shows yours",
+                title: "Max home price by annual salary — marker shows yours",
                 legend: [("Max price", Ink.accentSecondary)],
-                height: 120
+                height: 210
             ) {
-                SeriesChart(
-                    series: [ChartSeries(color: Ink.accentSecondary, fill: true, values: curve)],
-                    markerFraction: salaryFraction
-                )
+                let values = curve
+                let scale = AxisScale(values)
+                ChartFrame(scale: scale, xLabels: salaryLabels) {
+                    SeriesChart(
+                        series: [ChartSeries(color: Ink.accentSecondary, fill: true, values: values)],
+                        scale: scale,
+                        markerFraction: salaryFraction,
+                        markerLabel: "Yours: \(result.maxHomePrice.asWholeCurrency)"
+                    )
+                }
             }
             .padding(.top, 14)
         }
@@ -558,7 +683,7 @@ struct ReportRefinancePage: View {
                     .padding(.top, 2)
             }
             .frame(maxWidth: .infinity)
-            .padding(.bottom, 20)
+            .padding(.bottom, 12)
 
             CompareRow(label: "", left: "Current", right: "New", isHeader: true)
             Divider().overlay(Ink.border)
@@ -568,7 +693,7 @@ struct ReportRefinancePage: View {
             CompareRow(label: "Interest left", left: result.currentRemainingInterest.asWholeCurrency, right: result.newTotalInterest.asWholeCurrency, rightTint: result.lifetimeSavings >= 0 ? Ink.accent : Ink.danger)
             CompareRow(label: "Paid off", left: payoffYear(result.monthsRemaining), right: payoffYear(inputs.newTermYears * 12))
 
-            Divider().overlay(Ink.border).padding(.vertical, 14)
+            Divider().overlay(Ink.border).padding(.vertical, 10)
 
             sectionLabel("Break-Even & Savings")
             FactGrid(facts: [
@@ -590,24 +715,25 @@ struct ReportRefinancePage: View {
                     .padding(.bottom, 8)
             }
 
-            if result.payoffShiftYears > 0 {
-                note("Refinancing restarts the clock — payoff moves out \(result.payoffShiftYears) years.")
-            }
-
             if result.cumulative.count > 1 {
                 ChartBlock(
-                    title: "Cumulative savings — crosses zero at break-even",
-                    legend: [("Net savings", Ink.accent)],
-                    height: 120
+                    title: "Net position vs keeping the current loan — crosses zero at break-even",
+                    legend: [("Interest saved − closing costs", Ink.accent)],
+                    height: 108
                 ) {
                     let sampled = cumulativePoints
-                    SeriesChart(
-                        series: [ChartSeries(color: Ink.accent, fill: true,
-                                             values: sampled.map { $0.saved },
-                                             xs: sampled.map { $0.fraction })],
-                        zeroLine: true,
-                        markerFraction: breakEvenFraction
-                    )
+                    let scale = AxisScale(sampled.map { $0.saved })
+                    let years = (result.cumulative.last?.id ?? 0) / 12
+                    ChartFrame(scale: scale, xLabels: yearLabels(firstYear: 0, lastYear: years)) {
+                        SeriesChart(
+                            series: [ChartSeries(color: Ink.accent, fill: true,
+                                                 values: sampled.map { $0.saved },
+                                                 xs: sampled.map { $0.fraction })],
+                            scale: scale,
+                            markerFraction: breakEvenFraction,
+                            markerLabel: result.breakEvenMonths.map { "Break-even: \($0) mo" }
+                        )
+                    }
                 }
                 .padding(.top, 14)
             }
@@ -699,21 +825,24 @@ struct ReportPayoffPage: View {
                 }
 
                 ChartBlock(
-                    title: "Balance over time",
+                    title: "Loan balance over time",
                     legend: [("Standard", Ink.secondary), ("With extras", Ink.accent)],
-                    height: 120
+                    height: 200
                 ) {
                     let maxYear = Double(max(baseline.yearly.count, 1))
                     let standard = result.balancePoints.filter { $0.series == "Standard" }
                     let extras = result.balancePoints.filter { $0.series == "With extras" }
-                    SeriesChart(series: [
-                        ChartSeries(color: Ink.secondary, fill: false,
-                                    values: standard.map(\.value),
-                                    xs: standard.map { Double($0.year) / maxYear }),
-                        ChartSeries(color: Ink.accent, fill: true,
-                                    values: extras.map(\.value),
-                                    xs: extras.map { Double($0.year) / maxYear }),
-                    ])
+                    let scale = AxisScale(result.balancePoints.map(\.value))
+                    ChartFrame(scale: scale, xLabels: yearLabels(firstYear: 0, lastYear: baseline.yearly.count)) {
+                        SeriesChart(series: [
+                            ChartSeries(color: Ink.secondary, fill: false,
+                                        values: standard.map(\.value),
+                                        xs: standard.map { Double($0.year) / maxYear }),
+                            ChartSeries(color: Ink.accent, fill: true,
+                                        values: extras.map(\.value),
+                                        xs: extras.map { Double($0.year) / maxYear }),
+                        ], scale: scale)
+                    }
                 }
                 .padding(.top, 12)
             } else {
@@ -768,14 +897,19 @@ struct ReportSchedulePage: View {
     var body: some View {
         ReportPage(section: "Section 5 · Schedule", title: "Yearly Amortization", page: page, totalPages: totalPages) {
             ChartBlock(
-                title: "Remaining balance",
+                title: "Remaining loan balance",
                 legend: [("Balance", Ink.accentSecondary)],
-                height: 110
+                height: 170
             ) {
-                SeriesChart(series: [
-                    ChartSeries(color: Ink.accentSecondary, fill: true,
-                                values: result.yearly.map(\.endBalance))
-                ])
+                // Start from the opening balance so the axis runs from today.
+                let opening = result.yearly.first.map { $0.endBalance + $0.principalPaid }
+                let values = (opening.map { [$0] } ?? []) + result.yearly.map(\.endBalance)
+                let scale = AxisScale(values)
+                ChartFrame(scale: scale, xLabels: yearLabels(firstYear: 0, lastYear: result.yearly.count)) {
+                    SeriesChart(series: [
+                        ChartSeries(color: Ink.accentSecondary, fill: true, values: values)
+                    ], scale: scale)
+                }
             }
             .padding(.bottom, 14)
 
@@ -789,11 +923,11 @@ struct ReportSchedulePage: View {
 
     private func scheduleTable(_ years: [YearlySummary]) -> some View {
         VStack(spacing: 0) {
-            HStack {
-                Text("Yr").frame(width: 26, alignment: .leading)
-                Text("Principal").frame(width: 72, alignment: .trailing)
-                Text("Interest").frame(width: 68, alignment: .trailing)
-                Text("Balance").frame(width: 76, alignment: .trailing)
+            HStack(spacing: 4) {
+                Text("Yr").frame(width: 24, alignment: .leading)
+                Text("Principal").frame(maxWidth: .infinity, alignment: .trailing)
+                Text("Interest").frame(maxWidth: .infinity, alignment: .trailing)
+                Text("Balance").frame(maxWidth: .infinity, alignment: .trailing)
             }
             .font(.system(size: 8, weight: .semibold))
             .foregroundStyle(Ink.secondary)
@@ -801,18 +935,18 @@ struct ReportSchedulePage: View {
             Divider().overlay(Ink.border)
 
             ForEach(years) { y in
-                HStack {
+                HStack(spacing: 4) {
                     Text("\(y.id)")
                         .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(Ink.accent)
-                        .frame(width: 26, alignment: .leading)
+                        .frame(width: 24, alignment: .leading)
                     Text(y.principalPaid.asWholeCurrency)
-                        .frame(width: 72, alignment: .trailing)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                     Text(y.interestPaid.asWholeCurrency)
                         .foregroundStyle(Ink.secondary)
-                        .frame(width: 68, alignment: .trailing)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                     Text(y.endBalance.asWholeCurrency)
-                        .frame(width: 76, alignment: .trailing)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
                 }
                 .font(.system(size: 9))
                 .monospacedDigit()

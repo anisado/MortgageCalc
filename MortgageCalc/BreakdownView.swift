@@ -35,6 +35,23 @@ struct BreakdownView: View {
         return list.filter { $0.amount > 0 }
     }
 
+    /// Where every dollar goes across the whole loan term.
+    private var lifetimeComponents: [Component] {
+        let months = Double(inputs.loanTermYears * 12)
+        return [
+            Component(name: "Principal", amount: inputs.loanAmount, color: Theme.accent, symbol: "building.columns.fill"),
+            Component(name: "Interest", amount: result.totalInterest, color: Theme.danger, symbol: "percent"),
+            Component(name: "Tax", amount: result.monthlyPropertyTax * months, color: Theme.accentSecondary, symbol: "map.fill"),
+            Component(name: "Insurance", amount: result.monthlyInsurance * months, color: Theme.gold, symbol: "shield.fill"),
+            Component(name: "HOA", amount: result.monthlyHOA * months, color: Theme.breakdownColors[3], symbol: "houses.fill"),
+            Component(name: "PMI", amount: result.monthlyPMI * months, color: Color(hex: 0xE86BD0), symbol: "exclamationmark.shield.fill"),
+        ].filter { $0.amount > 0 }
+    }
+
+    private var lifetimeTotal: Double {
+        lifetimeComponents.reduce(0) { $0 + $1.amount }
+    }
+
     var body: some View {
         Card {
             CardTitle(title: "Monthly Breakdown", systemImage: "chart.pie.fill")
@@ -91,6 +108,34 @@ struct BreakdownView: View {
             Divider().overlay(Theme.cardBorder)
 
             CardTitle(title: "Over the Life of the Loan", systemImage: "clock.fill")
+
+            // Stacked proportion bar of total lifetime cost
+            GeometryReader { geo in
+                HStack(spacing: 2) {
+                    ForEach(lifetimeComponents) { component in
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .fill(component.color)
+                            .frame(width: max(0, geo.size.width * component.amount / lifetimeTotal))
+                    }
+                }
+            }
+            .frame(height: 10)
+
+            // Wrapped color legend for the lifetime bar
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: 110), spacing: 8, alignment: .leading)],
+                alignment: .leading,
+                spacing: 6
+            ) {
+                ForEach(lifetimeComponents) { component in
+                    HStack(spacing: 5) {
+                        Circle().fill(component.color).frame(width: 7, height: 7)
+                        Text("\(component.name) \(component.amount.asWholeCurrency)")
+                            .font(.caption2)
+                            .foregroundStyle(Theme.textSecondary)
+                    }
+                }
+            }
 
             VStack(spacing: 10) {
                 statRow("Total Interest Paid", result.totalInterest.asCurrency, tint: Theme.danger)

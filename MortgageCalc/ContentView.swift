@@ -9,6 +9,8 @@ import SwiftUI
 
 struct ContentView: View {
     @State private var inputs = MortgageInputs()
+    @State private var affordInputs = AffordabilityInputs()
+    @State private var mode: AppMode = .payment
     @State private var section: ResultSection = .breakdown
     @State private var zipText = ""
     @State private var zipMessage: ZipMessage?
@@ -26,7 +28,14 @@ struct ContentView: View {
     enum ResultSection: String, CaseIterable, Identifiable {
         case breakdown = "Breakdown"
         case trend = "Balance"
+        case compare = "Compare"
         case schedule = "Schedule"
+        var id: String { rawValue }
+    }
+
+    enum AppMode: String, CaseIterable, Identifiable {
+        case payment = "Payment"
+        case affordability = "Affordability"
         var id: String { rawValue }
     }
 
@@ -42,11 +51,18 @@ struct ContentView: View {
 
                 ScrollView {
                     VStack(spacing: 16) {
-                        HeroCard(inputs: inputs, result: result)
-                        inputsCard
-                        sectionPicker
-                        sectionContent
-                            .padding(.bottom, 24)
+                        modePicker
+
+                        switch mode {
+                        case .payment:
+                            HeroCard(inputs: inputs, result: result)
+                            inputsCard
+                            sectionPicker
+                            sectionContent
+                                .padding(.bottom, 24)
+                        case .affordability:
+                            AffordabilityView(loan: $inputs, inputs: $affordInputs, onApply: applyAffordability)
+                        }
                     }
                     .padding(.horizontal, 16)
                     .padding(.top, 8)
@@ -93,6 +109,27 @@ struct ContentView: View {
         .pickerStyle(.segmented)
     }
 
+    private var modePicker: some View {
+        Picker("Mode", selection: $mode) {
+            ForEach(AppMode.allCases) { item in
+                Text(item.rawValue).tag(item)
+            }
+        }
+        .pickerStyle(.segmented)
+    }
+
+    // Applies the affordable price to the payment calculator and flips back.
+    private func applyAffordability() {
+        let affordability = AffordabilityEngine.calculate(affordability: affordInputs, loan: inputs)
+        let price = min(2_500_000, (affordability.maxHomePrice / 5_000).rounded() * 5_000)
+        let downPercent = price > 0 ? min(affordInputs.downPaymentSaved, price) / price * 100 : 0
+        withAnimation(.snappy) {
+            inputs.homePrice = price
+            inputs.downPaymentPercent = min(50, (downPercent / 0.5).rounded() * 0.5)
+            mode = .payment
+        }
+    }
+
     @ViewBuilder
     private var sectionContent: some View {
         switch section {
@@ -100,6 +137,9 @@ struct ContentView: View {
             BreakdownView(inputs: inputs, result: result)
         case .trend:
             BalanceChartView(inputs: inputs, result: result)
+            PrincipalInterestChartView(result: result)
+        case .compare:
+            TermComparisonView(inputs: $inputs)
         case .schedule:
             ScheduleView(result: result)
         }

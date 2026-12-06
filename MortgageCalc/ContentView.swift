@@ -104,16 +104,20 @@ struct ContentView: View {
                         .font(.headline)
                         .foregroundStyle(.white)
                 }
-                if mode == .payment {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button {
-                            if let url = ReportExporter.generate(inputs: inputs, result: result) {
-                                shareItem = ShareItem(url: url)
-                            }
-                        } label: {
-                            Image(systemName: "square.and.arrow.up")
-                                .foregroundStyle(Theme.accent)
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        if let url = ReportExporter.generate(
+                            inputs: inputs,
+                            result: result,
+                            affordabilityInputs: affordInputs,
+                            refinanceInputs: refiInputs,
+                            payoffInputs: payoffInputs
+                        ) {
+                            shareItem = ShareItem(url: url)
                         }
+                    } label: {
+                        Image(systemName: "square.and.arrow.up")
+                            .foregroundStyle(Theme.accent)
                     }
                 }
             }

@@ -4,6 +4,7 @@
 //
 //  Print-friendly report pages rendered to PDF for sharing.
 //  Light ink-on-white styling so it reads well printed or in email.
+//  Each analysis mode gets its own labeled section.
 //
 
 import SwiftUI
@@ -23,11 +24,273 @@ private enum Ink {
 /// US Letter at 72pt.
 let reportPageSize = CGSize(width: 612, height: 792)
 
-// MARK: - Page 1: summary
+// MARK: - Shared page shell (label header + footer)
+
+private struct ReportPage<Content: View>: View {
+    let section: String
+    let title: String
+    let page: Int
+    let totalPages: Int
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack {
+                    Text(section.uppercased())
+                        .font(.system(size: 9, weight: .semibold))
+                        .tracking(1.5)
+                        .foregroundStyle(Ink.accent)
+                    Spacer()
+                    Text("PayMyMortgage · \(Date.now.formatted(.dateTime.month(.abbreviated).day().year()))")
+                        .font(.system(size: 9))
+                        .foregroundStyle(Ink.secondary)
+                }
+                Text(title)
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundStyle(Ink.text)
+            }
+            .padding(.bottom, 18)
+
+            Divider().overlay(Ink.border).padding(.bottom, 18)
+
+            content
+
+            Spacer()
+
+            HStack {
+                Text("Estimates only — not financial, tax, or lending advice.")
+                    .font(.system(size: 8))
+                    .foregroundStyle(Ink.secondary)
+                Spacer()
+                Text("Page \(page) of \(totalPages)")
+                    .font(.system(size: 8))
+                    .foregroundStyle(Ink.secondary)
+            }
+        }
+        .padding(40)
+        .frame(width: reportPageSize.width, height: reportPageSize.height)
+        .background(Color.white)
+    }
+}
+
+// MARK: - Shared row helpers
+
+private struct FactGrid: View {
+    let facts: [(String, String)]
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
+            ForEach(facts, id: \.0) { title, value in
+                VStack(spacing: 3) {
+                    Text(title)
+                        .font(.system(size: 9))
+                        .foregroundStyle(Ink.secondary)
+                    Text(value)
+                        .font(.system(size: 12, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(Ink.text)
+                }
+            }
+        }
+    }
+}
+
+private struct CompareRow: View {
+    let label: String
+    let left: String
+    let right: String
+    var isHeader = false
+    var rightTint: Color = Ink.text
+
+    var body: some View {
+        HStack {
+            Text(label)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text(left)
+                .frame(width: 130, alignment: .trailing)
+            Text(right)
+                .frame(width: 130, alignment: .trailing)
+                .foregroundStyle(isHeader ? Ink.secondary : rightTint)
+        }
+        .font(isHeader ? .system(size: 10, weight: .semibold) : .system(size: 11, weight: .medium))
+        .foregroundStyle(isHeader ? Ink.secondary : Ink.text)
+        .monospacedDigit()
+        .padding(.vertical, 4)
+    }
+}
+
+private func sectionLabel(_ text: String) -> some View {
+    Text(text.uppercased())
+        .font(.system(size: 10, weight: .semibold))
+        .tracking(1)
+        .foregroundStyle(Ink.secondary)
+        .padding(.bottom, 10)
+}
+
+// MARK: - Lightweight ink-styled charts (print-friendly, no dark theme)
+
+/// One plotted line (optionally filled underneath). `xs` are x positions as
+/// 0–1 fractions so series with different spans share a common time axis.
+private struct ChartSeries {
+    let color: Color
+    let fill: Bool
+    let values: [Double]
+    var xs: [Double]? = nil
+}
+
+/// Multi-series line/area chart scaled to its own min/max.
+private struct SeriesChart: View {
+    let series: [ChartSeries]
+    var zeroLine = false
+    /// Dashed vertical marker at this x-fraction, with a dot on series[0].
+    var markerFraction: Double? = nil
+
+    var body: some View {
+        GeometryReader { geo in
+            let all = series.flatMap(\.values)
+            let lo = min(0, all.min() ?? 0)
+            let hi = max(all.max() ?? 1, lo + 1)
+            let range = hi - lo
+            let w = geo.size.width, h = geo.size.height
+            let point: (ChartSeries, Int) -> CGPoint = { s, i in
+                let n = s.values.count
+                let xf = s.xs?[i] ?? Double(i) / Double(max(n - 1, 1))
+                return CGPoint(
+                    x: w * CGFloat(xf),
+                    y: h * CGFloat(1 - (s.values[i] - lo) / range)
+                )
+            }
+            ZStack {
+                if zeroLine, lo < 0, hi > 0 {
+                    let y0 = h * CGFloat(1 - (0 - lo) / range)
+                    Path { p in
+                        p.move(to: CGPoint(x: 0, y: y0))
+                        p.addLine(to: CGPoint(x: w, y: y0))
+                    }
+                    .stroke(Ink.secondary.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                }
+                ForEach(Array(series.enumerated()), id: \.offset) { _, s in
+                    let n = s.values.count
+                    if s.fill {
+                        Path { p in
+                            guard n > 1 else { return }
+                            let base = h * CGFloat(1 - (max(lo, 0) - lo) / range)
+                            p.move(to: CGPoint(x: w * CGFloat(s.xs?.first ?? 0), y: base))
+                            for i in 0..<n { p.addLine(to: point(s, i)) }
+                            p.addLine(to: CGPoint(x: w * CGFloat(s.xs?.last ?? 1), y: base))
+                            p.closeSubpath()
+                        }
+                        .fill(s.color.opacity(0.15))
+                    }
+                    Path { p in
+                        guard n > 1 else { return }
+                        p.move(to: point(s, 0))
+                        for i in 1..<n { p.addLine(to: point(s, i)) }
+                    }
+                    .stroke(s.color, lineWidth: 2)
+                }
+                if let f = markerFraction, let first = series.first, first.values.count > 1 {
+                    let x = w * f
+                    Path { p in
+                        p.move(to: CGPoint(x: x, y: 0))
+                        p.addLine(to: CGPoint(x: x, y: h))
+                    }
+                    .stroke(Ink.secondary, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                    let idx = f * Double(first.values.count - 1)
+                    let i0 = Int(idx.rounded(.down))
+                    let i1 = min(i0 + 1, first.values.count - 1)
+                    let t = idx - Double(i0)
+                    let v = first.values[i0] + (first.values[i1] - first.values[i0]) * t
+                    let y = h * CGFloat(1 - (v - lo) / range)
+                    Circle()
+                        .fill(Ink.text)
+                        .frame(width: 7, height: 7)
+                        .position(x: x, y: y)
+                }
+            }
+        }
+    }
+}
+
+/// Two stacked area layers: `bottom` from the axis, `top` stacked on it.
+private struct StackedArea: View {
+    let bottom: [Double]
+    let top: [Double]
+    let bottomColor: Color
+    let topColor: Color
+
+    var body: some View {
+        GeometryReader { geo in
+            let n = min(bottom.count, top.count)
+            let hi = max(zip(bottom, top).map(+).max() ?? 1, 1)
+            let w = geo.size.width, h = geo.size.height
+            let pt: (Int, Double) -> CGPoint = { i, v in
+                CGPoint(
+                    x: w * CGFloat(i) / CGFloat(max(n - 1, 1)),
+                    y: h * CGFloat(1 - v / hi)
+                )
+            }
+            ZStack {
+                Path { p in
+                    guard n > 1 else { return }
+                    p.move(to: CGPoint(x: 0, y: h))
+                    for i in 0..<n { p.addLine(to: pt(i, bottom[i])) }
+                    p.addLine(to: CGPoint(x: w, y: h))
+                    p.closeSubpath()
+                }
+                .fill(bottomColor.opacity(0.75))
+                Path { p in
+                    guard n > 1 else { return }
+                    p.move(to: pt(0, bottom[0]))
+                    for i in 0..<n { p.addLine(to: pt(i, bottom[i] + top[i])) }
+                    for i in stride(from: n - 1, through: 0, by: -1) { p.addLine(to: pt(i, bottom[i])) }
+                    p.closeSubpath()
+                }
+                .fill(topColor.opacity(0.75))
+            }
+        }
+    }
+}
+
+/// Chart with a section-style title, legend dots, and a soft card background.
+private struct ChartBlock<Content: View>: View {
+    let title: String
+    var legend: [(String, Color)] = []
+    var height: CGFloat = 130
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title.uppercased())
+                .font(.system(size: 9, weight: .semibold))
+                .tracking(1)
+                .foregroundStyle(Ink.secondary)
+            content.frame(height: height)
+            if !legend.isEmpty {
+                HStack(spacing: 14) {
+                    ForEach(legend, id: \.0) { name, color in
+                        HStack(spacing: 4) {
+                            Circle().fill(color).frame(width: 6, height: 6)
+                            Text(name).font(.system(size: 9)).foregroundStyle(Ink.secondary)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .background(Color(hex: 0xF5F6F8))
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+// MARK: - Page 1: Payment analysis
 
 struct ReportSummaryPage: View {
     let inputs: MortgageInputs
     let result: MortgageResult
+    let page: Int
+    let totalPages: Int
 
     private struct Row: Identifiable {
         var id: String { name }
@@ -52,10 +315,7 @@ struct ReportSummaryPage: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            header
-
-            // Big number
+        ReportPage(section: "Section 1 · Payment", title: "Mortgage Payment Analysis", page: page, totalPages: totalPages) {
             VStack(spacing: 4) {
                 Text("ESTIMATED MONTHLY PAYMENT")
                     .font(.system(size: 11, weight: .semibold))
@@ -67,25 +327,19 @@ struct ReportSummaryPage: View {
                     .foregroundStyle(Ink.accent)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 24)
+            .padding(.bottom, 20)
 
-            Divider().overlay(Ink.border)
+            FactGrid(facts: [
+                ("Home Price", inputs.homePrice.asWholeCurrency),
+                ("Down Payment", "\(inputs.downPaymentPercent.formatted(.number.precision(.fractionLength(1))))% · \(inputs.downPaymentAmount.asWholeCurrency)"),
+                ("Loan Amount", inputs.loanAmount.asWholeCurrency),
+                ("Interest Rate", inputs.interestRate.asPercent),
+                ("Term", "\(inputs.loanTermYears) years"),
+                ("Paid Off", result.payoffDate.formatted(.dateTime.month(.abbreviated).year())),
+            ])
+            .padding(.bottom, 18)
 
-            // Loan facts
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
-                fact("Home Price", inputs.homePrice.asWholeCurrency)
-                fact("Down Payment", "\(inputs.downPaymentPercent.formatted(.number.precision(.fractionLength(1))))% · \(inputs.downPaymentAmount.asWholeCurrency)")
-                fact("Loan Amount", inputs.loanAmount.asWholeCurrency)
-                fact("Interest Rate", inputs.interestRate.asPercent)
-                fact("Term", "\(inputs.loanTermYears) years")
-                fact("Paid Off", result.payoffDate.formatted(.dateTime.month(.abbreviated).year()))
-            }
-            .padding(.vertical, 20)
-
-            Divider().overlay(Ink.border)
-
-            // Monthly breakdown
-            sectionTitle("Monthly Breakdown")
+            sectionLabel("Monthly Breakdown")
             GeometryReader { geo in
                 HStack(spacing: 2) {
                     ForEach(components) { c in
@@ -116,33 +370,32 @@ struct ReportSummaryPage: View {
                 .padding(.vertical, 4)
             }
 
-            Divider().overlay(Ink.border).padding(.vertical, 12)
+            Divider().overlay(Ink.border).padding(.vertical, 14)
 
-            // Lifetime
-            sectionTitle("Over the Life of the Loan")
+            sectionLabel("Over the Life of the Loan")
             lifetimeRow("Total Interest Paid", result.totalInterest.asCurrency)
             lifetimeRow("Principal + Interest", result.totalCostOfLoan.asWholeCurrency)
             lifetimeRow("Interest as % of Loan",
                         (result.totalInterest / max(1, inputs.loanAmount) * 100)
                             .formatted(.number.precision(.fractionLength(1))) + "%")
+            if result.monthlyPMI > 0, let pmiEnd = result.pmiEndDate {
+                lifetimeRow("PMI until (~20% equity)",
+                            pmiEnd.formatted(.dateTime.month(.abbreviated).year()))
+            }
 
-            Spacer()
-            footer
-        }
-        .padding(40)
-        .frame(width: reportPageSize.width, height: reportPageSize.height)
-        .background(Color.white)
-    }
-
-    private func fact(_ title: String, _ value: String) -> some View {
-        VStack(spacing: 3) {
-            Text(title)
-                .font(.system(size: 9))
-                .foregroundStyle(Ink.secondary)
-            Text(value)
-                .font(.system(size: 12, weight: .semibold))
-                .monospacedDigit()
-                .foregroundStyle(Ink.text)
+            ChartBlock(
+                title: "Principal vs Interest over time",
+                legend: [("Interest", Ink.gold), ("Principal", Ink.accent)],
+                height: 105
+            ) {
+                StackedArea(
+                    bottom: result.yearly.map(\.interestPaid),
+                    top: result.yearly.map(\.principalPaid),
+                    bottomColor: Ink.gold,
+                    topColor: Ink.accent
+                )
+            }
+            .padding(.top, 12)
         }
     }
 
@@ -155,98 +408,383 @@ struct ReportSummaryPage: View {
         .font(.system(size: 12))
         .padding(.vertical, 4)
     }
+}
 
-    private var header: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("PayMyMortgage")
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundStyle(Ink.accent)
-                Text("Mortgage Payment Report")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Ink.secondary)
-            }
-            Spacer()
-            Text(Date.now.formatted(.dateTime.month(.abbreviated).day().year()))
-                .font(.system(size: 11))
-                .foregroundStyle(Ink.secondary)
+// MARK: - Page 2: Affordability
+
+struct ReportAffordabilityPage: View {
+    let inputs: AffordabilityInputs
+    let loan: MortgageInputs
+    let result: AffordabilityResult
+    let page: Int
+    let totalPages: Int
+
+    private static let minSalary = 25_000.0
+    private static let maxSalary = 500_000.0
+
+    /// Max affordable price across a salary sweep — the affordability curve.
+    private var curve: [Double] {
+        (0...15).map { i in
+            var a = inputs
+            a.annualIncome = Self.minSalary + Double(i) * (Self.maxSalary - Self.minSalary) / 15
+            return AffordabilityEngine.calculate(affordability: a, loan: loan).maxHomePrice
         }
     }
 
-    private func sectionTitle(_ text: String) -> some View {
-        Text(text.uppercased())
-            .font(.system(size: 10, weight: .semibold))
-            .tracking(1)
-            .foregroundStyle(Ink.secondary)
-            .padding(.bottom, 10)
+    private var salaryFraction: Double {
+        min(1, max(0, (inputs.annualIncome - Self.minSalary) / (Self.maxSalary - Self.minSalary)))
     }
 
-    private var footer: some View {
-        Text("Estimate for informational purposes only — not financial, tax, or lending advice. Figures depend on your lender, loan terms, and local assessments. Generated by PayMyMortgage.")
-            .font(.system(size: 8))
-            .foregroundStyle(Ink.secondary)
-            .multilineTextAlignment(.center)
+    private var limitText: String {
+        switch result.limitingFactor {
+        case .housingCap: return "capped by the \(Int(inputs.guideline.frontEndLimit * 100))% housing limit"
+        case .totalDebtCap: return "capped by total-debt (back-end) limit"
+        case .noRoom: return "debts exceed the debt-to-income cap"
+        }
+    }
+
+    var body: some View {
+        ReportPage(section: "Section 2 · Affordability", title: "How Much Home You Can Afford", page: page, totalPages: totalPages) {
+            VStack(spacing: 4) {
+                Text("MAX AFFORDABLE PRICE")
+                    .font(.system(size: 11, weight: .semibold))
+                    .tracking(1.5)
+                    .foregroundStyle(Ink.secondary)
+                Text(result.maxHomePrice > 0 ? result.maxHomePrice.asWholeCurrency : "—")
+                    .font(.system(size: 40, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(Ink.accentSecondary)
+                Text(limitText)
+                    .font(.system(size: 10))
+                    .foregroundStyle(Ink.secondary)
+            }
             .frame(maxWidth: .infinity)
+            .padding(.bottom, 20)
+
+            FactGrid(facts: [
+                ("Annual Salary", inputs.annualIncome.asWholeCurrency),
+                ("Monthly Debts", inputs.monthlyDebts.asWholeCurrency),
+                ("Down Saved", inputs.downPaymentSaved.asWholeCurrency),
+                ("Guideline", "\(inputs.guideline.rawValue) \(inputs.guideline.ratioLabel)"),
+                ("Insurance", "\(inputs.insuranceRate.formatted(.number.precision(.fractionLength(2))))% / yr"),
+                ("Loan", result.mortgageInputsAtMax.loanAmount.asWholeCurrency),
+            ])
+            .padding(.bottom, 18)
+
+            sectionLabel("Debt-to-Income at Max Price")
+            FactGrid(facts: [
+                ("Housing", "\(result.frontEndDTI.formatted(.number.precision(.fractionLength(1))))% of \(Int(inputs.guideline.frontEndLimit * 100))%"),
+                ("Housing + Debts", "\(result.backEndDTI.formatted(.number.precision(.fractionLength(1))))% of \(Int(inputs.guideline.backEndLimit * 100))%"),
+                ("Monthly Housing", result.monthlyHousingAtMax.asWholeCurrency),
+            ])
+            .padding(.bottom, 14)
+
+            if result.mortgageInputsAtMax.needsPMI {
+                note("This price needs PMI — a bigger down payment removes it.")
+            }
+
+            ChartBlock(
+                title: "Max price by salary — marker shows yours",
+                legend: [("Max price", Ink.accentSecondary)],
+                height: 120
+            ) {
+                SeriesChart(
+                    series: [ChartSeries(color: Ink.accentSecondary, fill: true, values: curve)],
+                    markerFraction: salaryFraction
+                )
+            }
+            .padding(.top, 14)
+        }
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 10))
+            .foregroundStyle(Ink.secondary)
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Ink.gold.opacity(0.10))
+            .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 }
 
-// MARK: - Page 2: yearly schedule
+// MARK: - Page 3: Refinance
+
+struct ReportRefinancePage: View {
+    let inputs: RefinanceInputs
+    let result: RefinanceResult
+    let page: Int
+    let totalPages: Int
+
+    var body: some View {
+        ReportPage(section: "Section 3 · Refinance", title: "Refinance Analysis", page: page, totalPages: totalPages) {
+            VStack(spacing: 4) {
+                Text(result.monthlySavings >= 0 ? "MONTHLY SAVINGS" : "MONTHLY INCREASE")
+                    .font(.system(size: 11, weight: .semibold))
+                    .tracking(1.5)
+                    .foregroundStyle(Ink.secondary)
+                Text(abs(result.monthlySavings).asCurrency)
+                    .font(.system(size: 40, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(result.monthlySavings >= 0 ? Ink.accent : Ink.danger)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.bottom, 20)
+
+            CompareRow(label: "", left: "Current", right: "New", isHeader: true)
+            Divider().overlay(Ink.border)
+            CompareRow(label: "Rate", left: inputs.currentRate.asPercent, right: inputs.newRate.asPercent)
+            CompareRow(label: "Payment", left: "\(result.currentPI.asWholeCurrency)/mo", right: "\(result.newPI.asWholeCurrency)/mo")
+            CompareRow(label: "Loan", left: inputs.currentBalance.asWholeCurrency, right: result.newLoanAmount.asWholeCurrency)
+            CompareRow(label: "Interest left", left: result.currentRemainingInterest.asWholeCurrency, right: result.newTotalInterest.asWholeCurrency, rightTint: result.lifetimeSavings >= 0 ? Ink.accent : Ink.danger)
+            CompareRow(label: "Paid off", left: payoffYear(result.monthsRemaining), right: payoffYear(inputs.newTermYears * 12))
+
+            Divider().overlay(Ink.border).padding(.vertical, 14)
+
+            sectionLabel("Break-Even & Savings")
+            FactGrid(facts: [
+                ("Closing costs", inputs.closingCosts.asWholeCurrency),
+                ("Break-even", result.breakEvenMonths.map { "\($0) mo" } ?? "—"),
+                ("Net in \(Int(inputs.yearsKeeping)) yr", result.staySavings.asWholeCurrency),
+                ("Lifetime impact", result.lifetimeSavings.asWholeCurrency),
+                ("Costs rolled in?", inputs.rollCostsIntoLoan ? "Yes" : "No"),
+                ("Payoff shift", result.payoffShiftYears > 0 ? "+\(result.payoffShiftYears) yr" : "None"),
+            ])
+            .padding(.bottom, 14)
+
+            if result.payoffShiftYears > 0 {
+                note("Refinancing restarts the clock — payoff moves out \(result.payoffShiftYears) years.")
+            }
+
+            if result.cumulative.count > 1 {
+                ChartBlock(
+                    title: "Cumulative savings — crosses zero at break-even",
+                    legend: [("Net savings", Ink.accent)],
+                    height: 120
+                ) {
+                    let sampled = cumulativePoints
+                    SeriesChart(
+                        series: [ChartSeries(color: Ink.accent, fill: true,
+                                             values: sampled.map { $0.saved },
+                                             xs: sampled.map { $0.fraction })],
+                        zeroLine: true,
+                        markerFraction: breakEvenFraction
+                    )
+                }
+                .padding(.top, 14)
+            }
+        }
+    }
+
+    /// Downsampled cumulative-savings curve (~2 points per year) with
+    /// x positions as fractions of the full horizon.
+    private var cumulativePoints: [(saved: Double, fraction: Double)] {
+        let points = result.cumulative
+        let lastID = Double(points.last?.id ?? 1)
+        let step = max(1, points.count / 60)
+        var sampled = stride(from: 0, to: points.count, by: step)
+            .map { (saved: points[$0].saved, fraction: Double(points[$0].id) / lastID) }
+        if let last = points.last, sampled.last?.saved != last.saved {
+            sampled.append((last.saved, 1))
+        }
+        return sampled
+    }
+
+    private var breakEvenFraction: Double? {
+        guard let be = result.breakEvenMonths, let last = result.cumulative.last, last.id > 0 else { return nil }
+        return min(1, Double(be) / Double(last.id))
+    }
+
+    private func payoffYear(_ months: Int) -> String {
+        (Calendar.current.date(byAdding: .month, value: months, to: .now) ?? .now)
+            .formatted(.dateTime.year())
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 10))
+            .foregroundStyle(Ink.secondary)
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Ink.gold.opacity(0.10))
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+// MARK: - Page 4: Payoff acceleration
+
+struct ReportPayoffPage: View {
+    let inputs: PayoffInputs
+    let baseline: MortgageResult
+    let result: PayoffResult
+    let page: Int
+    let totalPages: Int
+
+    var body: some View {
+        ReportPage(section: "Section 4 · Payoff", title: "Early Payoff Acceleration", page: page, totalPages: totalPages) {
+            if inputs.hasExtras {
+                VStack(spacing: 4) {
+                    Text("INTEREST SAVED")
+                        .font(.system(size: 11, weight: .semibold))
+                        .tracking(1.5)
+                        .foregroundStyle(Ink.secondary)
+                    Text(result.interestSaved.asWholeCurrency)
+                        .font(.system(size: 40, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(Ink.accent)
+                    Text("paid off \(result.accelerated.payoffDate.formatted(.dateTime.month(.abbreviated).year())) — \(monthsEarlyLabel) sooner")
+                        .font(.system(size: 10))
+                        .foregroundStyle(Ink.secondary)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, 20)
+
+                FactGrid(facts: [
+                    ("Extra monthly", inputs.extraMonthly.asWholeCurrency),
+                    ("Biweekly plan", inputs.biweekly ? "On" : "Off"),
+                    ("Lump sum", inputs.lumpSum > 0 ? "\(inputs.lumpSum.asWholeCurrency) yr \(inputs.lumpSumYear)" : "None"),
+                ])
+                .padding(.bottom, 18)
+
+                CompareRow(label: "", left: "Standard", right: "Extras", isHeader: true)
+                Divider().overlay(Ink.border)
+                CompareRow(label: "Payoff", left: baseline.payoffDate.formatted(.dateTime.month(.abbreviated).year()), right: result.accelerated.payoffDate.formatted(.dateTime.month(.abbreviated).year()), rightTint: Ink.accent)
+                CompareRow(label: "Interest", left: baseline.totalInterest.asWholeCurrency, right: result.accelerated.totalInterest.asWholeCurrency, rightTint: Ink.accent)
+                CompareRow(label: "Months", left: "\(baseline.schedule.count)", right: "\(result.accelerated.schedule.count)", rightTint: Ink.accent)
+
+                if let basePMI = result.pmiFreeMonthBaseline, let accelPMI = result.pmiFreeMonthAccelerated {
+                    CompareRow(label: "PMI until", left: pmiDate(basePMI), right: pmiDate(accelPMI), rightTint: Ink.accent)
+                    if result.pmiSaved > 0 {
+                        note("Reaching 20% equity sooner saves another \(result.pmiSaved.asWholeCurrency) in PMI.")
+                            .padding(.top, 10)
+                    }
+                }
+
+                ChartBlock(
+                    title: "Balance over time",
+                    legend: [("Standard", Ink.secondary), ("With extras", Ink.accent)],
+                    height: 120
+                ) {
+                    let maxYear = Double(max(baseline.yearly.count, 1))
+                    let standard = result.balancePoints.filter { $0.series == "Standard" }
+                    let extras = result.balancePoints.filter { $0.series == "With extras" }
+                    SeriesChart(series: [
+                        ChartSeries(color: Ink.secondary, fill: false,
+                                    values: standard.map(\.value),
+                                    xs: standard.map { Double($0.year) / maxYear }),
+                        ChartSeries(color: Ink.accent, fill: true,
+                                    values: extras.map(\.value),
+                                    xs: extras.map { Double($0.year) / maxYear }),
+                    ])
+                }
+                .padding(.top, 12)
+            } else {
+                VStack(spacing: 8) {
+                    Text("No extra payments configured.")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(Ink.text)
+                    Text("Open the Payoff tab in the app and add an extra monthly payment, biweekly plan, or lump sum to see how much faster the loan could be paid off.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Ink.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 40)
+            }
+        }
+    }
+
+    private var monthsEarlyLabel: String {
+        let years = result.monthsEarly / 12
+        let months = result.monthsEarly % 12
+        if years == 0 { return "\(months) mo" }
+        if months == 0 { return "\(years) yr" }
+        return "\(years) yr \(months) mo"
+    }
+
+    private func pmiDate(_ month: Int) -> String {
+        (Calendar.current.date(byAdding: .month, value: month, to: .now) ?? .now)
+            .formatted(.dateTime.month(.abbreviated).year())
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 10))
+            .foregroundStyle(Ink.secondary)
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Ink.accent.opacity(0.08))
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+}
+
+// MARK: - Page 5: yearly schedule
 
 struct ReportSchedulePage: View {
     let result: MortgageResult
+    let page: Int
+    let totalPages: Int
 
+    /// Balance chart at top, then the yearly table split into two columns
+    /// so all years fit on a single page.
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("Yearly Amortization")
-                .font(.system(size: 14, weight: .bold))
-                .foregroundStyle(Ink.text)
-                .padding(.bottom, 14)
-
-            HStack {
-                Text("Year").frame(width: 60, alignment: .leading)
-                Spacer()
-                Text("Principal").frame(width: 120, alignment: .trailing)
-                Text("Interest").frame(width: 120, alignment: .trailing)
-                Text("Balance").frame(width: 120, alignment: .trailing)
+        ReportPage(section: "Section 5 · Schedule", title: "Yearly Amortization", page: page, totalPages: totalPages) {
+            ChartBlock(
+                title: "Remaining balance",
+                legend: [("Balance", Ink.accentSecondary)],
+                height: 110
+            ) {
+                SeriesChart(series: [
+                    ChartSeries(color: Ink.accentSecondary, fill: true,
+                                values: result.yearly.map(\.endBalance))
+                ])
             }
-            .font(.system(size: 10, weight: .semibold))
+            .padding(.bottom, 14)
+
+            let half = (result.yearly.count + 1) / 2
+            HStack(alignment: .top, spacing: 18) {
+                scheduleTable(Array(result.yearly.prefix(half)))
+                scheduleTable(Array(result.yearly.dropFirst(half)))
+            }
+        }
+    }
+
+    private func scheduleTable(_ years: [YearlySummary]) -> some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Yr").frame(width: 26, alignment: .leading)
+                Text("Principal").frame(width: 72, alignment: .trailing)
+                Text("Interest").frame(width: 68, alignment: .trailing)
+                Text("Balance").frame(width: 76, alignment: .trailing)
+            }
+            .font(.system(size: 8, weight: .semibold))
             .foregroundStyle(Ink.secondary)
 
             Divider().overlay(Ink.border)
 
-            ForEach(result.yearly) { y in
+            ForEach(years) { y in
                 HStack {
                     Text("\(y.id)")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.system(size: 9, weight: .semibold))
                         .foregroundStyle(Ink.accent)
-                        .frame(width: 60, alignment: .leading)
-                    Spacer()
+                        .frame(width: 26, alignment: .leading)
                     Text(y.principalPaid.asWholeCurrency)
-                        .frame(width: 120, alignment: .trailing)
+                        .frame(width: 72, alignment: .trailing)
                     Text(y.interestPaid.asWholeCurrency)
                         .foregroundStyle(Ink.secondary)
-                        .frame(width: 120, alignment: .trailing)
+                        .frame(width: 68, alignment: .trailing)
                     Text(y.endBalance.asWholeCurrency)
-                        .frame(width: 120, alignment: .trailing)
+                        .frame(width: 76, alignment: .trailing)
                 }
-                .font(.system(size: 10))
+                .font(.system(size: 9))
                 .monospacedDigit()
                 .foregroundStyle(Ink.text)
-                .padding(.vertical, 4)
-                if y.id != result.yearly.last?.id {
+                .padding(.vertical, 3.5)
+                if y.id != years.last?.id {
                     Divider().overlay(Ink.border)
                 }
             }
-
-            Spacer()
-
-            Text("Generated by PayMyMortgage — estimates only.")
-                .font(.system(size: 8))
-                .foregroundStyle(Ink.secondary)
-                .frame(maxWidth: .infinity, alignment: .center)
         }
-        .padding(40)
-        .frame(width: reportPageSize.width, height: reportPageSize.height)
-        .background(Color.white)
+        .frame(maxWidth: .infinity)
     }
 }

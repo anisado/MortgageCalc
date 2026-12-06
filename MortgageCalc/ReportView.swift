@@ -520,7 +520,179 @@ struct ReportSummaryPage: View {
     }
 }
 
-// MARK: - Page 2: Affordability
+// MARK: - Page 2: Payment details (lifetime cost, equity, term comparison)
+
+struct ReportPaymentDetailPage: View {
+    let inputs: MortgageInputs
+    let result: MortgageResult
+    let page: Int
+    let totalPages: Int
+
+    private struct Row: Identifiable {
+        var id: String { name }
+        let name: String
+        let amount: Double
+        let color: Color
+    }
+
+    /// Where every dollar goes across the whole loan term.
+    private var lifetime: [Row] {
+        let months = Double(inputs.loanTermYears * 12)
+        return [
+            Row(name: "Principal", amount: inputs.loanAmount, color: Ink.accent),
+            Row(name: "Interest", amount: result.totalInterest, color: Ink.danger),
+            Row(name: "Property Tax", amount: result.monthlyPropertyTax * months, color: Ink.accentSecondary),
+            Row(name: "Home Insurance", amount: result.monthlyInsurance * months, color: Ink.gold),
+            Row(name: "HOA Dues", amount: result.monthlyHOA * months, color: Ink.purple),
+            Row(name: "PMI", amount: result.monthlyPMI * Double(result.pmiMonths), color: Ink.pink),
+        ].filter { $0.amount > 0 }
+    }
+
+    private struct TermRow: Identifiable {
+        let id: Int                    // years
+        let monthly: Double
+        let totalInterest: Double
+    }
+
+    private var terms: [TermRow] {
+        [15, 20, 30].map { years in
+            var i = inputs
+            i.loanTermYears = years
+            let r = MortgageEngine.calculate(inputs: i)
+            return TermRow(id: years, monthly: r.totalMonthly, totalInterest: r.totalInterest)
+        }
+    }
+
+    var body: some View {
+        ReportPage(section: "Section 1 · Payment (continued)", title: "Lifetime Cost, Equity & Loan Terms", page: page, totalPages: totalPages) {
+            let lifetimeTotal = max(1, lifetime.reduce(0) { $0 + $1.amount })
+
+            sectionLabel("Total cost over \(inputs.loanTermYears) years — \(lifetimeTotal.asWholeCurrency)")
+            GeometryReader { geo in
+                HStack(spacing: 2) {
+                    ForEach(lifetime) { row in
+                        Rectangle()
+                            .fill(row.color)
+                            .frame(width: max(0, geo.size.width * row.amount / lifetimeTotal))
+                    }
+                }
+            }
+            .frame(height: 10)
+            .clipShape(RoundedRectangle(cornerRadius: 5))
+            .padding(.bottom, 10)
+
+            ForEach(lifetime) { row in
+                HStack {
+                    Circle().fill(row.color).frame(width: 7, height: 7)
+                    Text(row.name).foregroundStyle(Ink.text)
+                    Spacer()
+                    Text(row.amount.asWholeCurrency)
+                        .monospacedDigit()
+                        .foregroundStyle(Ink.text)
+                    Text("\(row.amount / lifetimeTotal * 100, specifier: "%.0f")%")
+                        .font(.system(size: 10))
+                        .foregroundStyle(Ink.secondary)
+                        .frame(width: 34, alignment: .trailing)
+                }
+                .font(.system(size: 11))
+                .padding(.vertical, 3)
+            }
+
+            ChartBlock(
+                title: "Loan balance & home equity over time",
+                legend: [("Equity", Ink.accent), ("Loan balance", Ink.danger)],
+                height: 150
+            ) {
+                let balance = [inputs.loanAmount] + result.yearly.map(\.endBalance)
+                let equity = balance.map { inputs.homePrice - $0 }
+                let scale = AxisScale(balance + equity)
+                ChartFrame(scale: scale, xLabels: yearLabels(firstYear: 0, lastYear: result.yearly.count)) {
+                    SeriesChart(series: [
+                        ChartSeries(color: Ink.danger, fill: true, values: balance),
+                        ChartSeries(color: Ink.accent, fill: false, values: equity),
+                    ], scale: scale)
+                }
+            }
+            .padding(.top, 14)
+
+            if result.yearly.count > 2 {
+                let midYear = result.yearly.count / 2
+                Text("By year \(midYear), home equity reaches \((inputs.homePrice - result.yearly[midYear - 1].endBalance).asWholeCurrency) (assuming the home's value stays at the purchase price).")
+                    .font(.system(size: 10))
+                    .foregroundStyle(Ink.secondary)
+                    .padding(.top, 8)
+            }
+
+            Divider().overlay(Ink.border).padding(.vertical, 14)
+
+            sectionLabel("Compare loan terms")
+            termTable
+        }
+    }
+
+    private var termTable: some View {
+        let rows = terms
+        let longest = rows.last
+        let maxInterest = max(1, rows.map(\.totalInterest).max() ?? 1)
+        return VStack(spacing: 0) {
+            termRow(term: "Term", monthly: "Monthly payment", interest: "Total interest", saved: "Saved vs 30 yr", bar: nil, isHeader: true)
+            Divider().overlay(Ink.border)
+            ForEach(rows) { row in
+                let isSelected = row.id == inputs.loanTermYears
+                termRow(
+                    term: "\(row.id) yr\(isSelected ? "  ◂ selected" : "")",
+                    monthly: row.monthly.asWholeCurrency,
+                    interest: row.totalInterest.asWholeCurrency,
+                    saved: row.id == longest?.id ? "—" : ((longest?.totalInterest ?? 0) - row.totalInterest).asWholeCurrency,
+                    bar: row.totalInterest / maxInterest,
+                    highlight: isSelected
+                )
+                if row.id != rows.last?.id {
+                    Divider().overlay(Ink.border)
+                }
+            }
+            if let selected = rows.first(where: { $0.id == inputs.loanTermYears }), let longest, selected.id != longest.id {
+                Text("A \(selected.id)-year term costs \((selected.monthly - longest.monthly).asWholeCurrency) more per month than 30 years but saves \((longest.totalInterest - selected.totalInterest).asWholeCurrency) in interest.")
+                    .font(.system(size: 10))
+                    .foregroundStyle(Ink.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 10)
+            }
+        }
+    }
+
+    /// One table row; `bar` draws the interest as a share of the costliest term.
+    private func termRow(term: String, monthly: String, interest: String, saved: String,
+                         bar: Double?, isHeader: Bool = false, highlight: Bool = false) -> some View {
+        HStack(spacing: 10) {
+            Text(term)
+                .foregroundStyle(isHeader ? Ink.secondary : (highlight ? Ink.accent : Ink.text))
+                .frame(width: 96, alignment: .leading)
+            Text(monthly)
+                .frame(width: 96, alignment: .trailing)
+            GeometryReader { geo in
+                if let bar {
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(Ink.danger.opacity(highlight ? 0.85 : 0.4))
+                        .frame(width: max(3, geo.size.width * bar), height: 6)
+                        .frame(maxHeight: .infinity, alignment: .center)
+                }
+            }
+            .frame(height: 12)
+            Text(interest)
+                .frame(width: 84, alignment: .trailing)
+            Text(saved)
+                .foregroundStyle(isHeader ? Ink.secondary : Ink.accent)
+                .frame(width: 84, alignment: .trailing)
+        }
+        .font(isHeader ? .system(size: 9, weight: .semibold) : .system(size: 11, weight: highlight ? .semibold : .medium))
+        .foregroundStyle(isHeader ? Ink.secondary : Ink.text)
+        .monospacedDigit()
+        .padding(.vertical, 6)
+    }
+}
+
+// MARK: - Page 3: Affordability
 
 struct ReportAffordabilityPage: View {
     let inputs: AffordabilityInputs
@@ -633,7 +805,7 @@ struct ReportAffordabilityPage: View {
     }
 }
 
-// MARK: - Page 3: Refinance
+// MARK: - Page 4: Refinance
 
 struct ReportRefinancePage: View {
     let inputs: RefinanceInputs
@@ -775,7 +947,7 @@ struct ReportRefinancePage: View {
     }
 }
 
-// MARK: - Page 4: Payoff acceleration
+// MARK: - Page 5: Payoff acceleration
 
 struct ReportPayoffPage: View {
     let inputs: PayoffInputs
@@ -885,7 +1057,7 @@ struct ReportPayoffPage: View {
     }
 }
 
-// MARK: - Page 5: yearly schedule
+// MARK: - Page 6: yearly schedule
 
 struct ReportSchedulePage: View {
     let result: MortgageResult

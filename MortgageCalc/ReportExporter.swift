@@ -45,13 +45,14 @@ enum ReportExporter {
         let refinance = RefinanceEngine.calculate(inputs: refinanceInputs)
         let payoff = PayoffEngine.calculate(loan: inputs, payoff: payoffInputs, baseline: result)
 
-        let totalPages = 5
+        let totalPages = 6
         let pages: [AnyView] = [
             AnyView(ReportSummaryPage(inputs: inputs, result: result, page: 1, totalPages: totalPages)),
-            AnyView(ReportAffordabilityPage(inputs: affordabilityInputs, loan: inputs, result: affordability, page: 2, totalPages: totalPages)),
-            AnyView(ReportRefinancePage(inputs: refinanceInputs, result: refinance, page: 3, totalPages: totalPages)),
-            AnyView(ReportPayoffPage(inputs: payoffInputs, baseline: result, result: payoff, page: 4, totalPages: totalPages)),
-            AnyView(ReportSchedulePage(result: result, page: 5, totalPages: totalPages)),
+            AnyView(ReportPaymentDetailPage(inputs: inputs, result: result, page: 2, totalPages: totalPages)),
+            AnyView(ReportAffordabilityPage(inputs: affordabilityInputs, loan: inputs, result: affordability, page: 3, totalPages: totalPages)),
+            AnyView(ReportRefinancePage(inputs: refinanceInputs, result: refinance, page: 4, totalPages: totalPages)),
+            AnyView(ReportPayoffPage(inputs: payoffInputs, baseline: result, result: payoff, page: 5, totalPages: totalPages)),
+            AnyView(ReportSchedulePage(result: result, page: 6, totalPages: totalPages)),
         ]
 
         for page in pages {

@@ -516,6 +516,30 @@ struct ReportRefinancePage: View {
     let page: Int
     let totalPages: Int
 
+    /// Mirrors the in-app verdict badge — explicit yes/no, not just numbers.
+    private var refiVerdict: String {
+        let stayMonths = Int(inputs.yearsKeeping * 12)
+        if result.monthlySavings > 0 {
+            if let be = result.breakEvenMonths, be > stayMonths {
+                return "Only if you keep it past \(be) months"
+            }
+            if result.lifetimeSavings < 0 && result.payoffShiftYears > 0 {
+                return "Worth it — but the term reset costs interest"
+            }
+            return "Worth it"
+        }
+        if result.lifetimeSavings > 0 {
+            return "Worth it — if the higher payment fits"
+        }
+        return "Not worth it"
+    }
+
+    private var refiVerdictColor: Color {
+        if result.monthlySavings <= 0 && result.lifetimeSavings <= 0 { return Ink.danger }
+        if refiVerdict == "Worth it" { return Ink.accent }
+        return Ink.gold
+    }
+
     var body: some View {
         ReportPage(section: "Section 3 · Refinance", title: "Refinance Analysis", page: page, totalPages: totalPages) {
             VStack(spacing: 4) {
@@ -527,6 +551,11 @@ struct ReportRefinancePage: View {
                     .font(.system(size: 40, weight: .bold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(result.monthlySavings >= 0 ? Ink.accent : Ink.danger)
+                Text("VERDICT: \(refiVerdict.uppercased())")
+                    .font(.system(size: 10, weight: .bold))
+                    .tracking(1)
+                    .foregroundStyle(refiVerdictColor)
+                    .padding(.top, 2)
             }
             .frame(maxWidth: .infinity)
             .padding(.bottom, 20)
@@ -543,7 +572,7 @@ struct ReportRefinancePage: View {
 
             sectionLabel("Break-Even & Savings")
             FactGrid(facts: [
-                ("Closing costs", inputs.closingCosts.asWholeCurrency),
+                ("Closing costs", result.effectiveClosingCosts.asWholeCurrency),
                 ("Break-even", result.breakEvenMonths.map { "\($0) mo" } ?? "—"),
                 ("Net in \(Int(inputs.yearsKeeping)) yr", result.staySavings.asWholeCurrency),
                 ("Lifetime impact", result.lifetimeSavings.asWholeCurrency),
@@ -551,6 +580,15 @@ struct ReportRefinancePage: View {
                 ("Payoff shift", result.payoffShiftYears > 0 ? "+\(result.payoffShiftYears) yr" : "None"),
             ])
             .padding(.bottom, 14)
+
+            if let target = result.targetRate {
+                note("A new rate below \(target.asPercent) beats the current loan within \(Int(inputs.yearsKeeping)) years.")
+                    .padding(.bottom, 8)
+            }
+            if let keep = result.keepPayment {
+                note("Keep paying the current \(result.currentPI.asWholeCurrency)/mo on the new loan → paid off \(keep.payoffDate.formatted(.dateTime.month(.abbreviated).year())), saving \(keep.totalSavings.asWholeCurrency) total.")
+                    .padding(.bottom, 8)
+            }
 
             if result.payoffShiftYears > 0 {
                 note("Refinancing restarts the clock — payoff moves out \(result.payoffShiftYears) years.")

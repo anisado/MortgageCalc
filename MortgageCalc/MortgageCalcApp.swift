@@ -9,6 +9,10 @@ import SwiftUI
 
 @main
 struct MortgageCalcApp: App {
+    init() {
+        ReportExporter.removeLeftoverReports()
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()

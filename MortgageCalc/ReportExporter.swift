@@ -10,6 +10,18 @@ import SwiftUI
 @MainActor
 enum ReportExporter {
 
+    private static let filePrefix = "PayMyMortgage-Report-"
+
+    /// Deletes reports left in the temp directory by an earlier session —
+    /// e.g. when the app was killed while the share sheet was open.
+    static func removeLeftoverReports() {
+        let directory = FileManager.default.temporaryDirectory
+        let files = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? []
+        for file in files where file.lastPathComponent.hasPrefix(filePrefix) && file.pathExtension == "pdf" {
+            try? FileManager.default.removeItem(at: file)
+        }
+    }
+
     static func generate(
         inputs: MortgageInputs,
         result: MortgageResult,
@@ -21,7 +33,7 @@ enum ReportExporter {
         formatter.dateFormat = "yyyy-MM-dd"
         let stamp = formatter.string(from: .now)
         let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("PayMyMortgage-Report-\(stamp).pdf")
+            .appendingPathComponent("\(filePrefix)\(stamp).pdf")
 
         var mediaBox = CGRect(origin: .zero, size: reportPageSize)
         guard let consumer = CGDataConsumer(url: url as CFURL),

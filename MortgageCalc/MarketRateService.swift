@@ -8,7 +8,7 @@
 //  Two sources are tried in order; both are free and need no API key:
 //  1. FRED (St. Louis Fed) — stable direct CSV mirror of the PMMS series
 //     (MORTGAGE30US), updated weekly.
-//  2. Freddie Mac's own pmms30.csv endpoint.
+//  2. Freddie Mac's own PMMS_history.csv download.
 //
 
 import Foundation
@@ -31,7 +31,7 @@ enum MarketRateService {
         ),
         (
             "Freddie Mac",
-            URL(string: "https://www.freddiemac.com/pmms/pmms30.csv")!
+            URL(string: "https://www.freddiemac.com/pmms/docs/PMMS_history.csv")!
         ),
     ]
 

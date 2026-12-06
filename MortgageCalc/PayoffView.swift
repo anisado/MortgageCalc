@@ -369,7 +369,7 @@ struct PayoffView: View {
     // MARK: - Disclaimer
 
     private var disclaimer: some View {
-        Text("Assumes extra payments go straight to principal and PMI ends at 20% equity. Some lenders require requesting PMI removal or have prepayment rules.")
+        Text("Assumes extra payments go straight to principal and PMI ends at 20% equity. Biweekly savings depend on how your servicer credits payments; some lenders require requesting PMI removal or have prepayment rules.")
             .font(.caption2)
             .foregroundStyle(Theme.textSecondary)
             .multilineTextAlignment(.center)

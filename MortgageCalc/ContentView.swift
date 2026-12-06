@@ -19,7 +19,13 @@ struct ContentView: View {
     @State private var marketRate: MarketRate?
     @State private var isFetchingRate = false
     @State private var rateError: String?
+    @State private var shareItem: ShareItem?
     @FocusState private var zipFocused: Bool
+
+    private struct ShareItem: Identifiable {
+        let id = UUID()
+        let url: URL
+    }
 
     private struct ZipMessage: Equatable {
         enum Kind { case found, notFound, failed }
@@ -92,6 +98,21 @@ struct ContentView: View {
                         .font(.headline)
                         .foregroundStyle(.white)
                 }
+                if mode == .payment {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            if let url = ReportExporter.generate(inputs: inputs, result: result) {
+                                shareItem = ShareItem(url: url)
+                            }
+                        } label: {
+                            Image(systemName: "square.and.arrow.up")
+                                .foregroundStyle(Theme.accent)
+                        }
+                    }
+                }
+            }
+            .sheet(item: $shareItem) { item in
+                ShareSheet(items: [item.url])
             }
         }
         .tint(Theme.accent)

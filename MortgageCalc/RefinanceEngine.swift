@@ -190,12 +190,16 @@ enum RefinanceEngine {
         var keepPayment: RefinanceResult.KeepPaymentResult? = nil
         if monthlySavings > 0 {
             let months = monthsToPayoff(principal: newLoan, annualRate: i.newRate, payment: currentPI)
-            let totalPaid = Double(months) * currentPI
+            // Principal + interest actually paid (the last payment is partial).
+            // Rolled-in costs are already inside the new loan's principal.
+            let totalPaid = newLoan + interestPaid(
+                principal: newLoan, annualRate: i.newRate, payment: currentPI, through: months)
             let currentTotal = currentPI * Double(monthsRemaining)
+            let cashCosts = i.rollCostsIntoLoan ? 0 : effectiveCosts
             keepPayment = .init(
                 monthsToPayoff: months,
                 monthsEarly: monthsRemaining - months,
-                totalSavings: currentTotal - totalPaid - effectiveCosts,
+                totalSavings: currentTotal - totalPaid - cashCosts,
                 payoffDate: calendar.date(byAdding: .month, value: months, to: .now) ?? .now
             )
         }
@@ -315,6 +319,7 @@ enum RefinanceEngine {
                 hi = mid
             }
         }
-        return (lo * 8).rounded(.down) / 8 // snap down to eighths — the stated threshold must still win
+        let snapped = (lo * 8).rounded(.down) / 8 // snap down to eighths — the stated threshold must still win
+        return snapped > 0 ? snapped : nil
     }
 }

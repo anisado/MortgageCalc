@@ -356,7 +356,7 @@ struct ContentView: View {
 
             SliderRow(
                 title: "HOA Dues",
-                symbol: "houses.fill",
+                symbol: "person.2.fill",
                 value: $inputs.monthlyHOA,
                 range: 0...2_000,
                 step: 25,

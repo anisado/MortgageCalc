@@ -27,7 +27,7 @@ struct BreakdownView: View {
             Component(name: "Insurance", amount: result.monthlyInsurance, color: Theme.gold, symbol: "shield.fill"),
         ]
         if result.monthlyHOA > 0 {
-            list.append(Component(name: "HOA Dues", amount: result.monthlyHOA, color: Theme.breakdownColors[3], symbol: "houses.fill"))
+            list.append(Component(name: "HOA Dues", amount: result.monthlyHOA, color: Theme.breakdownColors[3], symbol: "person.2.fill"))
         }
         if result.monthlyPMI > 0 {
             list.append(Component(name: "PMI", amount: result.monthlyPMI, color: Theme.danger, symbol: "exclamationmark.shield.fill"))
@@ -43,7 +43,7 @@ struct BreakdownView: View {
             Component(name: "Interest", amount: result.totalInterest, color: Theme.danger, symbol: "percent"),
             Component(name: "Tax", amount: result.monthlyPropertyTax * months, color: Theme.accentSecondary, symbol: "map.fill"),
             Component(name: "Insurance", amount: result.monthlyInsurance * months, color: Theme.gold, symbol: "shield.fill"),
-            Component(name: "HOA", amount: result.monthlyHOA * months, color: Theme.breakdownColors[3], symbol: "houses.fill"),
+            Component(name: "HOA", amount: result.monthlyHOA * months, color: Theme.breakdownColors[3], symbol: "person.2.fill"),
             Component(name: "PMI", amount: result.monthlyPMI * Double(result.pmiMonths), color: Color(hex: 0xE86BD0), symbol: "exclamationmark.shield.fill"),
         ].filter { $0.amount > 0 }
     }

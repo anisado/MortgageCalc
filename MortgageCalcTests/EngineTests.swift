@@ -169,6 +169,29 @@ struct RefinanceEngineTests {
         #expect(abs(result.newLoanAmount - (350_000 + 6_000 + result.pointsCost)) < 0.01)
     }
 
+    /// Paying the old payment on the new loan: closing costs count once,
+    /// whether paid in cash or rolled into the balance.
+    @Test func keepPaymentSavingsCountCostsOnce() throws {
+        var inputs = RefinanceInputs()
+        let cash = try #require(RefinanceEngine.calculate(inputs: inputs).keepPayment)
+        inputs.rollCostsIntoLoan = true
+        let rolled = try #require(RefinanceEngine.calculate(inputs: inputs).keepPayment)
+        #expect(cash.totalSavings > rolled.totalSavings)
+
+        // Independent check: pay the old payment on the $356K loan until it's gone.
+        let result = RefinanceEngine.calculate(inputs: inputs)
+        var balance = result.newLoanAmount
+        var totalPaid = 0.0
+        while balance > 0.005 {
+            let due = balance * (1 + inputs.newRate / 1200)
+            let paid = min(result.currentPI, due)
+            totalPaid += paid
+            balance = due - paid
+        }
+        let expected = result.currentPI * Double(result.monthsRemaining) - totalPaid
+        #expect(abs(rolled.totalSavings - expected) < 1)
+    }
+
     @Test func rolledCostsStartTheNetPositionAtMinusCosts() {
         var inputs = RefinanceInputs()
         inputs.rollCostsIntoLoan = true

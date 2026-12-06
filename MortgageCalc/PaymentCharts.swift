@@ -37,7 +37,7 @@ struct PrincipalInterestChartView: View {
 
     var body: some View {
         Card {
-            CardTitle(title: "Principal vs Interest", systemImage: "chart.bar.stacked")
+            CardTitle(title: "Principal vs Interest", systemImage: "chart.bar.fill")
 
             Chart(points) { point in
                 AreaMark(

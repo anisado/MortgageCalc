@@ -11,6 +11,8 @@ import Charts
 
 struct RefinanceView: View {
     @Binding var inputs: RefinanceInputs
+    /// The loan configured in Payment mode — used by "fill" to seed the current loan.
+    let purchaseLoan: MortgageInputs
     let marketRate: MarketRate?
     let isFetchingRate: Bool
     let rateError: String?
@@ -138,7 +140,26 @@ struct RefinanceView: View {
 
     private var currentLoanCard: some View {
         Card {
-            CardTitle(title: "Current Loan", systemImage: "doc.text.fill")
+            HStack {
+                CardTitle(title: "Current Loan", systemImage: "doc.text.fill")
+                Spacer()
+                Button {
+                    withAnimation(.snappy) {
+                        inputs.currentBalance = (purchaseLoan.loanAmount / 5_000).rounded() * 5_000
+                        inputs.currentRate = (purchaseLoan.interestRate * 8).rounded() / 8
+                        inputs.yearsRemaining = Double(purchaseLoan.loanTermYears)
+                    }
+                } label: {
+                    Text("Fill from Payment")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Theme.accent.opacity(0.12))
+                        .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
 
             SliderRow(
                 title: "Remaining Balance",
@@ -411,6 +432,7 @@ struct RefinanceView: View {
         ScrollView {
             RefinanceView(
                 inputs: $inputs,
+                purchaseLoan: MortgageInputs(),
                 marketRate: nil,
                 isFetchingRate: false,
                 rateError: nil,

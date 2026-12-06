@@ -11,6 +11,7 @@ struct ContentView: View {
     @State private var inputs = MortgageInputs()
     @State private var affordInputs = AffordabilityInputs()
     @State private var refiInputs = RefinanceInputs()
+    @State private var payoffInputs = PayoffInputs()
     @State private var mode: AppMode = .payment
     @State private var section: ResultSection = .breakdown
     @State private var zipText = ""
@@ -38,6 +39,7 @@ struct ContentView: View {
         case payment = "Payment"
         case affordability = "Affordability"
         case refinance = "Refinance"
+        case payoff = "Payoff"
         var id: String { rawValue }
     }
 
@@ -67,11 +69,14 @@ struct ContentView: View {
                         case .refinance:
                             RefinanceView(
                                 inputs: $refiInputs,
+                                purchaseLoan: inputs,
                                 marketRate: marketRate,
                                 isFetchingRate: isFetchingRate,
                                 rateError: rateError,
                                 onFetchRate: fetchMarketRate
                             )
+                        case .payoff:
+                            PayoffView(loan: inputs, baseline: result, inputs: $payoffInputs)
                         }
                     }
                     .padding(.horizontal, 16)

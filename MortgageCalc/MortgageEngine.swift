@@ -66,7 +66,15 @@ struct MortgageResult {
 
 enum MortgageEngine {
 
-    static func calculate(inputs: MortgageInputs, calendar: Calendar = .current) -> MortgageResult {
+    /// `extraMonthly` is added to principal every month; `lumpSum` is a
+    /// one-time principal payment applied at `lumpSumMonth` (1-based).
+    static func calculate(
+        inputs: MortgageInputs,
+        extraMonthly: Double = 0,
+        lumpSum: Double = 0,
+        lumpSumMonth: Int = .max,
+        calendar: Calendar = .current
+    ) -> MortgageResult {
         let loan = inputs.loanAmount
         let months = max(1, inputs.loanTermYears * 12)
         let monthlyRate = inputs.interestRate / 100 / 12
@@ -98,6 +106,7 @@ enum MortgageEngine {
             month += 1
             let interestPart = balance * monthlyRate
             var principalPart = pi - interestPart
+            principalPart += extraMonthly + (month == lumpSumMonth ? lumpSum : 0)
             // Final payment: pay off whatever is left so we never go negative.
             if principalPart >= balance {
                 principalPart = balance
@@ -119,7 +128,7 @@ enum MortgageEngine {
             yearly[yearIndex].endBalance = row.balance
         }
 
-        let payoffDate = calendar.date(byAdding: .month, value: months, to: .now) ?? .now
+        let payoffDate = calendar.date(byAdding: .month, value: schedule.count, to: .now) ?? .now
 
         return MortgageResult(
             monthlyPrincipalAndInterest: pi,

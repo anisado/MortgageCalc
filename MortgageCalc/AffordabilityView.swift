@@ -28,16 +28,19 @@ struct AffordabilityView: View {
         inputs != AffordabilityInputs() && loan.homePrice > result.maxHomePrice
     }
 
+    /// The payment calculator's price slider starts at $50K.
+    private var canApply: Bool { result.maxHomePrice >= 50_000 }
+
     var body: some View {
         VStack(spacing: 16) {
             heroCard
-            if result.maxHomePrice > 0 {
+            if canApply {
                 applyButton
             }
             if isOverBudget {
                 BudgetWarningBanner(
                     detail: "The \(loan.homePrice.asWholeCurrency) home in Payment mode is \((loan.homePrice - result.maxHomePrice).asWholeCurrency) over this estimate.",
-                    actionTitle: "Use This Price",
+                    actionTitle: canApply ? "Use This Price" : nil,
                     onAction: onApply
                 )
             }
@@ -80,7 +83,9 @@ struct AffordabilityView: View {
                         .font(.system(size: 46, weight: .bold, design: .rounded))
                         .foregroundStyle(Theme.danger)
 
-                    Text("Your debts already reach the \(Int(inputs.guideline.backEndLimit * 100))% total-debt cap for this income. Try a lower debt figure or a looser guideline.")
+                    Text(result.limitingFactor == .noRoom
+                         ? "Your debts already reach the \(Int(inputs.guideline.backEndLimit * 100))% total-debt cap for this income. Try a lower debt figure or a looser guideline."
+                         : "Your \(loan.monthlyHOA.asWholeCurrency)/mo HOA dues alone exceed the \(result.monthlyHousingBudget.asWholeCurrency)/mo housing budget for this income.")
                         .font(.caption)
                         .foregroundStyle(Theme.danger)
                         .multilineTextAlignment(.center)

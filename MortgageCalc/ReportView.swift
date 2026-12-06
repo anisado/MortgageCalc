@@ -518,26 +518,26 @@ struct ReportRefinancePage: View {
 
     /// Mirrors the in-app verdict badge — explicit yes/no, not just numbers.
     private var refiVerdict: String {
-        let stayMonths = Int(inputs.yearsKeeping * 12)
-        if result.monthlySavings > 0 {
-            if let be = result.breakEvenMonths, be > stayMonths {
-                return "Only if you keep it past \(be) months"
-            }
-            if result.lifetimeSavings < 0 && result.payoffShiftYears > 0 {
-                return "Worth it — but the term reset costs interest"
-            }
+        switch result.verdict {
+        case .worthIt:
             return "Worth it"
+        case .worthItWithCatch:
+            return result.lifetimeSavings < 0
+                ? "Worth it — but the term reset costs interest"
+                : "Worth it — if the higher payment fits"
+        case .onlyIfYouStay:
+            return "Only if you keep it past \(result.breakEvenMonths ?? 0) months"
+        case .notWorthIt:
+            return "Not worth it"
         }
-        if result.lifetimeSavings > 0 {
-            return "Worth it — if the higher payment fits"
-        }
-        return "Not worth it"
     }
 
     private var refiVerdictColor: Color {
-        if result.monthlySavings <= 0 && result.lifetimeSavings <= 0 { return Ink.danger }
-        if refiVerdict == "Worth it" { return Ink.accent }
-        return Ink.gold
+        switch result.verdict {
+        case .worthIt: return Ink.accent
+        case .worthItWithCatch, .onlyIfYouStay: return Ink.gold
+        case .notWorthIt: return Ink.danger
+        }
     }
 
     var body: some View {
@@ -564,7 +564,7 @@ struct ReportRefinancePage: View {
             Divider().overlay(Ink.border)
             CompareRow(label: "Rate", left: inputs.currentRate.asPercent, right: inputs.newRate.asPercent)
             CompareRow(label: "Payment", left: "\(result.currentPI.asWholeCurrency)/mo", right: "\(result.newPI.asWholeCurrency)/mo")
-            CompareRow(label: "Loan", left: inputs.currentBalance.asWholeCurrency, right: result.newLoanAmount.asWholeCurrency)
+            CompareRow(label: "Loan", left: result.currentBalance.asWholeCurrency, right: result.newLoanAmount.asWholeCurrency)
             CompareRow(label: "Interest left", left: result.currentRemainingInterest.asWholeCurrency, right: result.newTotalInterest.asWholeCurrency, rightTint: result.lifetimeSavings >= 0 ? Ink.accent : Ink.danger)
             CompareRow(label: "Paid off", left: payoffYear(result.monthsRemaining), right: payoffYear(inputs.newTermYears * 12))
 
@@ -573,7 +573,7 @@ struct ReportRefinancePage: View {
             sectionLabel("Break-Even & Savings")
             FactGrid(facts: [
                 ("Closing costs", result.effectiveClosingCosts.asWholeCurrency),
-                ("Break-even", result.breakEvenMonths.map { "\($0) mo" } ?? "—"),
+                ("Break-even", result.breakEvenMonths.map { "\($0) mo" } ?? "Never"),
                 ("Net in \(Int(inputs.yearsKeeping)) yr", result.staySavings.asWholeCurrency),
                 ("Lifetime impact", result.lifetimeSavings.asWholeCurrency),
                 ("Costs rolled in?", inputs.rollCostsIntoLoan ? "Yes" : "No"),

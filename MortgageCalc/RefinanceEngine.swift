@@ -36,7 +36,20 @@ struct RefinanceInputs {
 
 // MARK: - Result
 
+/// An explicit yes/no answer on the refinance offer.
+enum RefinanceVerdict {
+    /// Ahead at the stay horizon and over the full life of the loan.
+    case worthIt
+    /// Ahead at the stay horizon, with a trade-off (higher payment, or more
+    /// lifetime interest if the new loan is kept to term).
+    case worthItWithCatch
+    /// Behind at the stay horizon, but comes out ahead if kept longer.
+    case onlyIfYouStay
+    case notWorthIt
+}
+
 struct RefinanceResult {
+    let currentBalance: Double           // resolved principal owed today
     let currentPI: Double                // current monthly principal + interest
     let newPI: Double                    // refi monthly principal + interest
     let newLoanAmount: Double            // balance (+ costs if rolled in)
@@ -47,14 +60,16 @@ struct RefinanceResult {
     let lifetimeSavings: Double          // currentRemainingInterest - (newInterest + costs)
     /// Fees + points − lender credit, floored at zero.
     let effectiveClosingCosts: Double
-    /// Months until cumulative monthly savings repay the closing costs.
-    /// nil when there are no costs to recoup or savings never catch up.
+    /// First month the refi is ahead of the current loan — interest saved so
+    /// far exceeds the closing costs. nil when it never gets ahead.
     let breakEvenMonths: Int?
-    /// Net benefit over `yearsKeeping` (monthly savings - closing costs).
+    /// Net position after `yearsKeeping`: payments saved − closing costs −
+    /// the extra balance still owed (equivalently, interest saved − costs).
     let staySavings: Double
+    let verdict: RefinanceVerdict
     /// How many years the payoff date moves out (positive = later payoff).
     let payoffShiftYears: Int
-    /// Cumulative net savings by month, for the break-even chart.
+    /// Net position by month (interest saved − costs), for the break-even chart.
     let cumulative: [SavingsPoint]
     /// Highest new rate at which the refi still wins within the stay horizon —
     /// "any offer below this beats your loan." nil when no rate wins.
@@ -65,7 +80,7 @@ struct RefinanceResult {
 
     struct SavingsPoint: Identifiable {
         let id: Int                      // months since closing
-        let saved: Double                // cumulative net savings (can be negative)
+        let saved: Double                // net position (can be negative)
     }
 
     struct KeepPaymentResult {
@@ -117,29 +132,45 @@ enum RefinanceEngine {
         let newInterest = newPI * Double(newMonths) - newLoan
         let lifetimeSavings = currentInterest - newInterest - effectiveCosts
 
-        let breakEvenMonths: Int? = (effectiveCosts > 0 && monthlySavings > 0)
-            ? Int(ceil(effectiveCosts / monthlySavings))
-            : nil
+        // Net position month by month. Comparing payments alone would credit
+        // a term reset for the bigger balance it leaves behind, and keep
+        // counting "savings" after the current loan would have been paid off.
+        let horizon = max(monthsRemaining, newMonths)
+        let currentInterestByMonth = cumulativeInterest(
+            principal: balance, annualRate: i.currentRate, payment: currentPI, months: horizon)
+        func net(newRate: Double) -> [Double] {
+            let pi = payment(principal: newLoan, annualRate: newRate, months: newMonths)
+            let newInterestByMonth = cumulativeInterest(
+                principal: newLoan, annualRate: newRate, payment: pi, months: horizon)
+            return (0...horizon).map { currentInterestByMonth[$0] - newInterestByMonth[$0] - effectiveCosts }
+        }
+        let netByMonth = net(newRate: i.newRate)
 
-        let stayMonths = min(Int(i.yearsKeeping * 12), newMonths)
-        let staySavings = monthlySavings * Double(stayMonths) - effectiveCosts
+        let breakEvenMonths = (1...horizon).first { netByMonth[$0] > 0.005 }
 
-        // Sample cumulative net savings every 6 months (plus month 0).
+        let stayMonths = min(max(0, Int(i.yearsKeeping * 12)), horizon)
+        let staySavings = netByMonth[stayMonths]
+
+        // Sample the net position every 6 months (plus month 0 and the end).
         var cumulative: [RefinanceResult.SavingsPoint] = []
-        for month in stride(from: 0, through: newMonths, by: 6) {
-            cumulative.append(.init(id: month, saved: monthlySavings * Double(month) - effectiveCosts))
+        for month in stride(from: 0, through: horizon, by: 6) {
+            cumulative.append(.init(id: month, saved: netByMonth[month]))
+        }
+        if horizon % 6 != 0 {
+            cumulative.append(.init(id: horizon, saved: netByMonth[horizon]))
         }
 
-        // Highest new rate that still wins — must beat the current loan on
-        // BOTH the stay horizon (cash flow) and lifetime (interest), so a
-        // term-resetting refi at a higher rate doesn't sneak through.
-        let stayRate = solveTargetRate(balance: newLoan, months: newMonths) { newPI in
-            (currentPI - newPI) * Double(stayMonths) - effectiveCosts
+        // Highest new rate that still leaves the refi ahead at the stay horizon.
+        let targetRate = solveTargetRate { net(newRate: $0)[stayMonths] }
+
+        let verdict: RefinanceVerdict
+        if staySavings > 0 {
+            verdict = (monthlySavings > 0 && lifetimeSavings >= 0) ? .worthIt : .worthItWithCatch
+        } else if let breakEvenMonths, breakEvenMonths > stayMonths {
+            verdict = .onlyIfYouStay
+        } else {
+            verdict = .notWorthIt
         }
-        let lifetimeRate = solveTargetRate(balance: newLoan, months: newMonths) { newPI in
-            currentInterest - (newPI * Double(newMonths) - newLoan) - effectiveCosts
-        }
-        let targetRate = [stayRate, lifetimeRate].compactMap { $0 }.min()
 
         // "Keep paying the old payment" scenario — only meaningful when the
         // new required payment is lower, freeing principal each month.
@@ -157,6 +188,7 @@ enum RefinanceEngine {
         }
 
         return RefinanceResult(
+            currentBalance: balance,
             currentPI: currentPI,
             newPI: newPI,
             newLoanAmount: newLoan,
@@ -168,6 +200,7 @@ enum RefinanceEngine {
             effectiveClosingCosts: effectiveCosts,
             breakEvenMonths: breakEvenMonths,
             staySavings: staySavings,
+            verdict: verdict,
             payoffShiftYears: i.newTermYears - monthsRemaining / 12,
             cumulative: cumulative,
             targetRate: targetRate,
@@ -218,20 +251,37 @@ enum RefinanceEngine {
         return Int(ceil(n))
     }
 
+    /// Interest paid through each month (index 0...months) on a loan paying
+    /// `payment` per month; stops accruing once the balance is retired.
+    private static func cumulativeInterest(principal: Double, annualRate: Double,
+                                           payment: Double, months: Int) -> [Double] {
+        let r = annualRate / 100 / 12
+        var balance = principal
+        var paid = 0.0
+        var result = [0.0]
+        result.reserveCapacity(months + 1)
+        for _ in 0..<months {
+            if balance > 0.005 {
+                let interest = balance * r
+                paid += interest
+                balance = max(0, balance - (payment - interest))
+            }
+            result.append(paid)
+        }
+        return result
+    }
+
     /// Binary search for the highest new rate where `netSavings` (as a function
-    /// of the new monthly payment) stays positive.
-    private static func solveTargetRate(
-        balance: Double, months: Int,
-        netSavings: (Double) -> Double
-    ) -> Double? {
+    /// of the new annual rate) stays positive.
+    private static func solveTargetRate(netSavings: (Double) -> Double) -> Double? {
         // If even a 0% offer doesn't net savings, no target exists.
-        if netSavings(payment(principal: balance, annualRate: 0, months: months)) <= 0 {
+        if netSavings(0) <= 0 {
             return nil
         }
         var lo = 0.0, hi = 25.0
         for _ in 0..<40 {
             let mid = (lo + hi) / 2
-            if netSavings(payment(principal: balance, annualRate: mid, months: months)) > 0 {
+            if netSavings(mid) > 0 {
                 lo = mid
             } else {
                 hi = mid

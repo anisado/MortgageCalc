@@ -181,6 +181,9 @@ struct ContentView: View {
             }
         }
         .onChange(of: appTheme) { _, newValue in applyInterfaceStyle(newValue) }
+        .onChange(of: inputs.loanTermYears) { _, years in
+            payoffInputs.lumpSumYear = min(payoffInputs.lumpSumYear, max(1, years))
+        }
     }
 
     private var sectionPicker: some View {
@@ -242,11 +245,26 @@ struct ContentView: View {
         let affordability = AffordabilityEngine.calculate(affordability: affordInputs, loan: inputs)
         // Snap DOWN to the $5K step — rounding to nearest can land above the
         // estimate and leave the over-budget flag on.
-        let price = min(2_500_000, (affordability.maxHomePrice / 5_000).rounded(.down) * 5_000)
-        let downPercent = price > 0 ? min(affordInputs.downPaymentSaved, price) / price * 100 : 0
+        var price = min(2_500_000, (affordability.maxHomePrice / 5_000).rounded(.down) * 5_000)
+        // Carry the affordability assumptions over, snapped to the sliders'
+        // steps: the down payment rounds down so it never exceeds the cash
+        // saved. If snapping pushes the payment past the budget, step the
+        // price down until it fits.
+        func applied(_ price: Double) -> MortgageInputs {
+            var applied = inputs
+            let downPercent = min(affordInputs.downPaymentSaved, price) / price * 100
+            applied.homePrice = price
+            applied.downPaymentPercent = (downPercent / 0.5).rounded(.down) * 0.5
+            applied.annualInsurance = min(10_000, (price * affordInputs.insuranceRate / 100 / 100).rounded() * 100)
+            return applied
+        }
+        while price > 50_000,
+              MortgageEngine.calculate(inputs: applied(price)).totalMonthly > affordability.monthlyHousingBudget {
+            price -= 5_000
+        }
+        guard price >= 50_000 else { return }
         withAnimation(.snappy) {
-            inputs.homePrice = price
-            inputs.downPaymentPercent = min(50, (downPercent / 0.5).rounded() * 0.5)
+            inputs = applied(price)
             mode = .payment
         }
     }
@@ -287,7 +305,7 @@ struct ContentView: View {
                 title: "Down Payment",
                 symbol: "banknote.fill",
                 value: $inputs.downPaymentPercent,
-                range: 0...50,
+                range: 0...100,
                 step: 0.5,
                 displayValue: "\(inputs.downPaymentPercent.formatted(.number.precision(.fractionLength(1))))%  ·  \(inputs.downPaymentAmount.asWholeCurrency)",
                 tint: Theme.accentSecondary

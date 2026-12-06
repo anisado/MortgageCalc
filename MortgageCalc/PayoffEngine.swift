@@ -14,7 +14,7 @@ struct PayoffInputs {
     var extraMonthly: Double = 200     // extra principal every month
     var biweekly: Bool = false         // half-payment every 2 weeks ≈ +1 payment/yr
     var lumpSum: Double = 0            // one-time principal payment
-    var lumpSumYear: Int = 1           // which loan year the lump sum lands in
+    var lumpSumYear: Int = 1           // which loan year the lump sum lands in (at its start)
 
     var hasExtras: Bool { extraMonthly > 0 || biweekly || lumpSum > 0 }
 }
@@ -55,7 +55,9 @@ enum PayoffEngine {
         // modeled as PI/12 added to principal each month.
         let biweeklyExtra = p.biweekly ? base.monthlyPrincipalAndInterest / 12 : 0
         let effectiveExtra = p.extraMonthly + biweeklyExtra
-        let lumpMonth = p.lumpSum > 0 ? max(1, p.lumpSumYear) * 12 : .max
+        // The lump sum lands with the first payment of its year, clamped to the term.
+        let lumpYear = min(max(1, p.lumpSumYear), max(1, l.loanTermYears))
+        let lumpMonth = p.lumpSum > 0 ? (lumpYear - 1) * 12 + 1 : .max
 
         let accelerated = MortgageEngine.calculate(
             inputs: l,

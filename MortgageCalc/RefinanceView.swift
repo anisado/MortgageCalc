@@ -47,55 +47,7 @@ struct RefinanceView: View {
 
     // MARK: - Verdict
 
-    /// An explicit yes/no answer — the descriptive verdictText explains why.
-    private enum Verdict {
-        case worthIt, worthItWithCatch, onlyIfYouStay, notWorthIt
-
-        var label: String {
-            switch self {
-            case .worthIt: return "Worth it"
-            case .worthItWithCatch: return "Worth it — with a catch"
-            case .onlyIfYouStay: return "Only if you keep it"
-            case .notWorthIt: return "Not worth it"
-            }
-        }
-
-        var icon: String {
-            switch self {
-            case .worthIt: return "checkmark.seal.fill"
-            case .worthItWithCatch: return "exclamationmark.triangle.fill"
-            case .onlyIfYouStay: return "hourglass"
-            case .notWorthIt: return "xmark.seal.fill"
-            }
-        }
-
-        var color: Color {
-            switch self {
-            case .worthIt: return Theme.accent
-            case .worthItWithCatch, .onlyIfYouStay: return Theme.gold
-            case .notWorthIt: return Theme.danger
-            }
-        }
-    }
-
-    private var verdict: Verdict {
-        let stayMonths = Int(inputs.yearsKeeping * 12)
-        if result.monthlySavings > 0 {
-            if let be = result.breakEvenMonths, be > stayMonths {
-                return .onlyIfYouStay
-            }
-            // Wins monthly, but the term reset costs more lifetime interest.
-            if result.lifetimeSavings < 0 && result.payoffShiftYears > 0 {
-                return .worthItWithCatch
-            }
-            return .worthIt
-        }
-        // Higher payment can still win — e.g. shortening to a 15-yr term.
-        if result.lifetimeSavings > 0 {
-            return .worthItWithCatch
-        }
-        return .notWorthIt
-    }
+    private var verdict: RefinanceVerdict { result.verdict }
 
     private var heroCard: some View {
         VStack(spacing: 16) {
@@ -176,31 +128,30 @@ struct RefinanceView: View {
     }
 
     private var verdictText: String {
-        let stayMonths = Int(inputs.yearsKeeping * 12)
-        if result.monthlySavings > 0 {
-            guard let breakEven = result.breakEvenMonths else {
+        let years = Int(inputs.yearsKeeping)
+        switch verdict {
+        case .worthIt:
+            guard result.effectiveClosingCosts > 0, let breakEven = result.breakEvenMonths else {
                 return "no closing costs — saves money from day one"
             }
-            if breakEven <= stayMonths {
-                if result.lifetimeSavings < 0 && result.payoffShiftYears > 0 {
-                    return "costs recouped in \(breakEven) months — but the term reset adds \(result.payoffShiftYears) yr and \(abs(result.lifetimeSavings).asWholeCurrency) interest"
-                }
-                return "closing costs recouped in \(breakEven) months"
+            return "closing costs recouped in \(breakEven) months"
+        case .worthItWithCatch:
+            if result.lifetimeSavings < 0 {
+                return "\(result.staySavings.asWholeCurrency) ahead after \(years) yr — but kept to term, the reset adds \(abs(result.lifetimeSavings).asWholeCurrency) in interest"
             }
-            return "only pays off if you keep the loan past \(breakEven) months"
-        }
-        if result.lifetimeSavings > 0 {
             return "higher payment, but saves \(result.lifetimeSavings.asWholeCurrency) in interest overall"
+        case .onlyIfYouStay:
+            return "only pays off if you keep the loan past \(result.breakEvenMonths ?? 0) months"
+        case .notWorthIt:
+            if result.monthlySavings > 0 {
+                return "lower payment, but after \(years) yr the extra interest and balance owed outweigh it"
+            }
+            return "this offer doesn't beat your current loan"
         }
-        return "this offer doesn't beat your current loan"
     }
 
     /// The resolved current balance — direct entry or derived from original terms.
-    private var resolvedBalance: Double {
-        inputs.deriveFromOriginal
-            ? RefinanceEngine.derivedCurrentLoan(inputs: inputs).balance
-            : inputs.currentBalance
-    }
+    private var resolvedBalance: Double { result.currentBalance }
 
     /// e.g. "1.50% · $5,250" — points percent plus its dollar cost.
     private var pointsLabel: String {
@@ -210,8 +161,8 @@ struct RefinanceView: View {
     }
 
     private var breakEvenLabel: String {
-        if result.monthlySavings <= 0 { return "—" }
-        guard let months = result.breakEvenMonths else { return "Instant" }
+        guard let months = result.breakEvenMonths else { return "Never" }
+        if result.effectiveClosingCosts <= 0 { return "Instant" }
         if months < 24 { return "\(months) mo" }
         return "\(months / 12) yr \(months % 12) mo"
     }
@@ -238,7 +189,7 @@ struct RefinanceView: View {
                 Spacer()
                 Button {
                     withAnimation(.snappy) {
-                        inputs.currentBalance = (purchaseLoan.loanAmount / 5_000).rounded() * 5_000
+                        inputs.currentBalance = min(2_000_000, max(10_000, (purchaseLoan.loanAmount / 5_000).rounded() * 5_000))
                         inputs.currentRate = (purchaseLoan.interestRate * 8).rounded() / 8
                         inputs.yearsRemaining = Double(purchaseLoan.loanTermYears)
                         inputs.deriveFromOriginal = false
@@ -288,7 +239,10 @@ struct RefinanceView: View {
                     ForEach([15, 20, 30], id: \.self) { years in
                         let isSelected = inputs.originalTermYears == years
                         Button {
-                            withAnimation(.snappy) { inputs.originalTermYears = years }
+                            withAnimation(.snappy) {
+                                inputs.originalTermYears = years
+                                inputs.yearsSinceStart = min(inputs.yearsSinceStart, Double(years - 1))
+                            }
                         } label: {
                             Text("\(years) yr")
                                 .font(.subheadline.weight(.semibold))
@@ -501,7 +455,7 @@ struct RefinanceView: View {
                           current: result.currentPI.asWholeCurrency + "/mo",
                           new: result.newPI.asWholeCurrency + "/mo")
             comparisonRow("Loan",
-                          current: inputs.currentBalance.asWholeCurrency,
+                          current: result.currentBalance.asWholeCurrency,
                           new: result.newLoanAmount.asWholeCurrency)
             comparisonRow("Interest",
                           current: result.currentRemainingInterest.asWholeCurrency,
@@ -580,7 +534,7 @@ struct RefinanceView: View {
             }
             .padding(.vertical, 4)
 
-            if keep.totalSavings > result.staySavings {
+            if keep.totalSavings > result.lifetimeSavings {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "lightbulb.fill")
                         .foregroundStyle(Theme.accent)
@@ -625,7 +579,7 @@ struct RefinanceView: View {
                     .foregroundStyle(Theme.textSecondary.opacity(0.6))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
 
-                if let breakEven = result.breakEvenMonths, breakEven <= inputs.newTermYears * 12 {
+                if let breakEven = result.breakEvenMonths {
                     PointMark(
                         x: .value("Months", breakEven),
                         y: .value("Saved", 0)
@@ -661,15 +615,9 @@ struct RefinanceView: View {
             }
             .frame(height: 200)
 
-            if result.monthlySavings > 0 {
-                Text("The line starts at -\(result.effectiveClosingCosts.asWholeCurrency) (total closing cost) and climbs by your monthly savings. It crosses zero at break-even.")
-                    .font(.caption)
-                    .foregroundStyle(Theme.textSecondary)
-            } else {
-                Text("The new payment is higher, so cumulative savings never turn positive — unless you're shortening the term to cut interest.")
-                    .font(.caption)
-                    .foregroundStyle(Theme.textSecondary)
-            }
+            Text("Your net position versus keeping the current loan: interest saved so far, minus the \(result.effectiveClosingCosts.asWholeCurrency) closing cost. It accounts for the balance you'd still owe, and crosses zero at break-even.")
+                .font(.caption)
+                .foregroundStyle(Theme.textSecondary)
         }
     }
 
@@ -681,6 +629,34 @@ struct RefinanceView: View {
             .foregroundStyle(Theme.textSecondary)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
+    }
+}
+
+private extension RefinanceVerdict {
+    var label: String {
+        switch self {
+        case .worthIt: return "Worth it"
+        case .worthItWithCatch: return "Worth it — with a catch"
+        case .onlyIfYouStay: return "Only if you keep it"
+        case .notWorthIt: return "Not worth it"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .worthIt: return "checkmark.seal.fill"
+        case .worthItWithCatch: return "exclamationmark.triangle.fill"
+        case .onlyIfYouStay: return "hourglass"
+        case .notWorthIt: return "xmark.seal.fill"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .worthIt: return Theme.accent
+        case .worthItWithCatch, .onlyIfYouStay: return Theme.gold
+        case .notWorthIt: return Theme.danger
+        }
     }
 }
 

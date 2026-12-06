@@ -43,6 +43,7 @@ func applyInterfaceStyle(_ theme: AppTheme) {
 
 struct SettingsView: View {
     @AppStorage("appTheme") private var appTheme: AppTheme = .system
+    @AppStorage("autoFetchRate") private var autoFetchRate = false
     let onResetInputs: () -> Void
     @Environment(\.dismiss) private var dismiss
 
@@ -66,6 +67,14 @@ struct SettingsView: View {
                     Text("Appearance")
                 } footer: {
                     Text("System follows your iPhone's Light/Dark setting.")
+                }
+
+                Section {
+                    Toggle("Fetch on Launch", isOn: $autoFetchRate)
+                } header: {
+                    Text("Market Rate")
+                } footer: {
+                    Text("Automatically pulls the latest weekly 30-year fixed average when the app opens. You'll still tap \"Use It\" to apply it.")
                 }
 
                 Section {

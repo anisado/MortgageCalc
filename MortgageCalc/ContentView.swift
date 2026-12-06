@@ -22,6 +22,7 @@ struct ContentView: View {
     @State private var shareItem: ShareItem?
     @State private var showSettings = false
     @AppStorage("appTheme") private var appTheme: AppTheme = .system
+    @AppStorage("autoFetchRate") private var autoFetchRate = false
     @FocusState private var zipFocused: Bool
 
     private struct ShareItem: Identifiable {
@@ -173,7 +174,12 @@ struct ContentView: View {
             }
         }
         .tint(Theme.accent)
-        .onAppear { applyInterfaceStyle(appTheme) }
+        .onAppear {
+            applyInterfaceStyle(appTheme)
+            if autoFetchRate && marketRate == nil && !isFetchingRate {
+                fetchMarketRate()
+            }
+        }
         .onChange(of: appTheme) { _, newValue in applyInterfaceStyle(newValue) }
     }
 

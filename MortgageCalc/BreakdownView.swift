@@ -44,7 +44,7 @@ struct BreakdownView: View {
             Component(name: "Tax", amount: result.monthlyPropertyTax * months, color: Theme.accentSecondary, symbol: "map.fill"),
             Component(name: "Insurance", amount: result.monthlyInsurance * months, color: Theme.gold, symbol: "shield.fill"),
             Component(name: "HOA", amount: result.monthlyHOA * months, color: Theme.breakdownColors[3], symbol: "houses.fill"),
-            Component(name: "PMI", amount: result.monthlyPMI * months, color: Color(hex: 0xE86BD0), symbol: "exclamationmark.shield.fill"),
+            Component(name: "PMI", amount: result.monthlyPMI * Double(result.pmiMonths), color: Color(hex: 0xE86BD0), symbol: "exclamationmark.shield.fill"),
         ].filter { $0.amount > 0 }
     }
 
@@ -146,6 +146,13 @@ struct BreakdownView: View {
                     (result.totalInterest / max(1, inputs.loanAmount) * 100).formatted(.number.precision(.fractionLength(1))) + "%",
                     tint: .white
                 )
+                if result.monthlyPMI > 0, let pmiEnd = result.pmiEndDate {
+                    statRow(
+                        "PMI until (~20% equity)",
+                        pmiEnd.formatted(.dateTime.month(.abbreviated).year()),
+                        tint: Theme.gold
+                    )
+                }
             }
         }
     }

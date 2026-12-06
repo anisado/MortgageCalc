@@ -18,7 +18,16 @@ struct MortgageInputs {
     var annualInsurance: Double = 2_000        // dollars per year
     var monthlyHOA: Double = 0                 // dollars per month
     /// Annual PMI rate applied to the loan balance when LTV > 80%.
-    var pmiAnnualRate: Double = 0.55
+    /// Real PMI is priced in LTV bands (and by credit score) — these are
+    /// mid-range estimates for a borrower with good credit.
+    var pmiAnnualRate: Double {
+        switch loanToValue {
+        case ..<85: return 0.30      // 80–85% LTV
+        case ..<90: return 0.45      // 85–90%
+        case ..<95: return 0.60      // 90–95%
+        default: return 0.75         // 95%+
+        }
+    }
 
     var downPaymentAmount: Double { homePrice * downPaymentPercent / 100 }
     var loanAmount: Double { max(0, homePrice - downPaymentAmount) }
@@ -54,6 +63,10 @@ struct MortgageResult {
     let monthlyInsurance: Double
     let monthlyHOA: Double
     let monthlyPMI: Double
+    /// Months PMI is paid — until the balance first reaches 80% of the home price.
+    let pmiMonths: Int
+    /// When PMI ends (last PMI month); nil if the loan never needs PMI.
+    let pmiEndDate: Date?
     let totalMonthly: Double
     let totalInterest: Double
     let totalCostOfLoan: Double       // total principal + interest paid
@@ -101,9 +114,13 @@ enum MortgageEngine {
         schedule.reserveCapacity(months)
         var totalInterest = 0.0
         var month = 0
+        let pmiThreshold = inputs.homePrice * 0.8
+        var pmiMonths = 0
 
         while month < months && balance > 0.005 {
             month += 1
+            // PMI is billed while the balance exceeds 80% of the home price.
+            if inputs.needsPMI && balance > pmiThreshold { pmiMonths += 1 }
             let interestPart = balance * monthlyRate
             var principalPart = pi - interestPart
             principalPart += extraMonthly + (month == lumpSumMonth ? lumpSum : 0)
@@ -129,6 +146,9 @@ enum MortgageEngine {
         }
 
         let payoffDate = calendar.date(byAdding: .month, value: schedule.count, to: .now) ?? .now
+        let pmiEndDate = inputs.needsPMI
+            ? calendar.date(byAdding: .month, value: pmiMonths, to: .now)
+            : nil
 
         return MortgageResult(
             monthlyPrincipalAndInterest: pi,
@@ -136,6 +156,8 @@ enum MortgageEngine {
             monthlyInsurance: monthlyInsurance,
             monthlyHOA: monthlyHOA,
             monthlyPMI: monthlyPMI,
+            pmiMonths: pmiMonths,
+            pmiEndDate: pmiEndDate,
             totalMonthly: totalMonthly,
             totalInterest: totalInterest,
             totalCostOfLoan: loan + totalInterest,

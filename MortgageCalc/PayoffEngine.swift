@@ -66,16 +66,15 @@ enum PayoffEngine {
 
         let monthsEarly = base.schedule.count - accelerated.schedule.count
 
-        // PMI drops once the balance reaches 80% of the original price.
-        // Compare how many PMI months each path actually pays.
+        // PMI drops once the balance reaches 80% of the original price —
+        // the engine counts the months paid on each path.
         var pmiSaved = 0.0
         var pmiFreeBase: Int? = nil
         var pmiFreeAccel: Int? = nil
         if l.needsPMI {
-            let threshold = l.homePrice * 0.8
-            pmiFreeBase = base.schedule.first { $0.balance <= threshold }?.id ?? base.schedule.count
-            pmiFreeAccel = accelerated.schedule.first { $0.balance <= threshold }?.id ?? accelerated.schedule.count
-            pmiSaved = Double(max(0, pmiFreeBase! - pmiFreeAccel!)) * base.monthlyPMI
+            pmiFreeBase = base.pmiMonths
+            pmiFreeAccel = accelerated.pmiMonths
+            pmiSaved = Double(max(0, base.pmiMonths - accelerated.pmiMonths)) * base.monthlyPMI
         }
 
         // Yearly balances for both paths (year 0 starts at the loan amount).

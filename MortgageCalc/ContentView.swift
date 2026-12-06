@@ -252,7 +252,7 @@ struct ContentView: View {
             )
 
             if inputs.needsPMI {
-                PMIHint()
+                PMIHint(endDate: result.pmiEndDate)
             }
         }
     }
@@ -381,11 +381,13 @@ struct ContentView: View {
 }
 
 private struct PMIHint: View {
+    let endDate: Date?
+
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: "info.circle.fill")
                 .foregroundStyle(Theme.gold)
-            Text("PMI included — required below 20% down. It usually falls off once you reach 20% equity.")
+            Text("PMI included — required below 20% down. It ends around \(endDate?.formatted(.dateTime.month(.abbreviated).year()) ?? "payoff") once you reach 20% equity. The rate varies with your credit score.")
                 .font(.caption)
                 .foregroundStyle(Theme.textSecondary)
         }

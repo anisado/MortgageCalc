@@ -10,6 +10,7 @@ import SwiftUI
 struct ContentView: View {
     @State private var inputs = MortgageInputs()
     @State private var affordInputs = AffordabilityInputs()
+    @State private var refiInputs = RefinanceInputs()
     @State private var mode: AppMode = .payment
     @State private var section: ResultSection = .breakdown
     @State private var zipText = ""
@@ -36,6 +37,7 @@ struct ContentView: View {
     enum AppMode: String, CaseIterable, Identifiable {
         case payment = "Payment"
         case affordability = "Affordability"
+        case refinance = "Refinance"
         var id: String { rawValue }
     }
 
@@ -62,6 +64,14 @@ struct ContentView: View {
                                 .padding(.bottom, 24)
                         case .affordability:
                             AffordabilityView(loan: $inputs, inputs: $affordInputs, onApply: applyAffordability)
+                        case .refinance:
+                            RefinanceView(
+                                inputs: $refiInputs,
+                                marketRate: marketRate,
+                                isFetchingRate: isFetchingRate,
+                                rateError: rateError,
+                                onFetchRate: fetchMarketRate
+                            )
                         }
                     }
                     .padding(.horizontal, 16)
@@ -271,64 +281,13 @@ struct ContentView: View {
 
     // Latest weekly market rate from Freddie Mac, fetched live.
     private var marketRateRow: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
-                Label("Market Rate", systemImage: "waveform.path.ecg")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.white)
-                Spacer()
-
-                if isFetchingRate {
-                    ProgressView()
-                        .controlSize(.small)
-                } else {
-                    Button {
-                        fetchMarketRate()
-                    } label: {
-                        Text(marketRate == nil ? "Fetch Latest" : "Refresh")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Theme.accent)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 6)
-                            .background(Theme.accent.opacity(0.14))
-                            .clipShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(isFetchingRate)
-                }
-            }
-
-            if let marketRate {
-                HStack(spacing: 8) {
-                    Text("30-yr fixed avg: \(marketRate.rate.formatted(.number.precision(.fractionLength(2))))%  ·  wk of \(marketRate.date.formatted(.dateTime.month().day().year()))")
-                        .font(.caption)
-                        .foregroundStyle(Theme.textSecondary)
-                    Spacer()
-                    Button {
-                        withAnimation(.snappy) {
-                            inputs.interestRate = (marketRate.rate * 8).rounded() / 8
-                        }
-                    } label: {
-                        Text("Use It")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(Theme.background)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(Theme.accent)
-                            .clipShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                }
-            } else if let rateError {
-                Text(rateError)
-                    .font(.caption)
-                    .foregroundStyle(Theme.danger)
-            } else {
-                Text("Weekly US average from Freddie Mac's Mortgage Market Survey.")
-                    .font(.caption)
-                    .foregroundStyle(Theme.textSecondary)
-            }
-        }
+        MarketRateRow(
+            marketRate: marketRate,
+            isFetching: isFetchingRate,
+            error: rateError,
+            onFetch: fetchMarketRate,
+            onUse: { inputs.interestRate = $0 }
+        )
     }
 
     private func fetchMarketRate() {

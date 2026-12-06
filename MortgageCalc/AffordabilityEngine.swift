@@ -10,7 +10,7 @@ import Foundation
 
 // MARK: - Inputs
 
-struct AffordabilityInputs {
+struct AffordabilityInputs: Equatable {
     var annualIncome: Double = 95_000        // gross household income, per year
     var monthlyDebts: Double = 350           // car, student loans, credit cards, etc.
     var downPaymentSaved: Double = 60_000    // cash available for the down payment

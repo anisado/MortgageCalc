@@ -17,6 +17,9 @@ struct RefinanceView: View {
     let isFetchingRate: Bool
     let rateError: String?
     let onFetchRate: () -> Void
+    /// When set, shows the shared over-budget warning banner at the top.
+    var budgetWarning: String? = nil
+    var onReviewBudget: (() -> Void)? = nil
 
     private var result: RefinanceResult {
         RefinanceEngine.calculate(inputs: inputs)
@@ -24,6 +27,9 @@ struct RefinanceView: View {
 
     var body: some View {
         VStack(spacing: 16) {
+            if let budgetWarning {
+                BudgetWarningBanner(detail: budgetWarning, actionTitle: "Review Affordability", onAction: onReviewBudget)
+            }
             heroCard
             currentLoanCard
             newLoanCard

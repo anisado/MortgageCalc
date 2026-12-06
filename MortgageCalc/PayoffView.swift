@@ -13,6 +13,9 @@ struct PayoffView: View {
     let loan: MortgageInputs
     let baseline: MortgageResult
     @Binding var inputs: PayoffInputs
+    /// When set, shows the shared over-budget warning banner at the top.
+    var budgetWarning: String? = nil
+    var onReviewBudget: (() -> Void)? = nil
 
     private var result: PayoffResult {
         PayoffEngine.calculate(loan: loan, payoff: inputs, baseline: baseline)
@@ -20,6 +23,9 @@ struct PayoffView: View {
 
     var body: some View {
         VStack(spacing: 16) {
+            if let budgetWarning {
+                BudgetWarningBanner(detail: budgetWarning, actionTitle: "Review Affordability", onAction: onReviewBudget)
+            }
             heroCard
             inputsCard
             if inputs.hasExtras {

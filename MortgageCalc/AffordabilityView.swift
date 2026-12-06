@@ -23,9 +23,21 @@ struct AffordabilityView: View {
         MortgageEngine.calculate(inputs: result.mortgageInputsAtMax)
     }
 
+    /// True once personalized inputs put the payment scenario over budget.
+    private var isOverBudget: Bool {
+        inputs != AffordabilityInputs() && loan.homePrice > result.maxHomePrice
+    }
+
     var body: some View {
         VStack(spacing: 16) {
             heroCard
+            if isOverBudget {
+                BudgetWarningBanner(
+                    detail: "The \(loan.homePrice.asWholeCurrency) home in Payment mode is \((loan.homePrice - result.maxHomePrice).asWholeCurrency) over this estimate.",
+                    actionTitle: "Use This Price",
+                    onAction: onApply
+                )
+            }
             incomeCard
             guidelineCard
             assumptionsCard

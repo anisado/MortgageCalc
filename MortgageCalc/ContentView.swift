@@ -55,6 +55,16 @@ struct ContentView: View {
         MortgageEngine.calculate(inputs: inputs)
     }
 
+    private var affordability: AffordabilityResult {
+        AffordabilityEngine.calculate(affordability: affordInputs, loan: inputs)
+    }
+
+    /// Flags when the purchase price exceeds what the affordability tab says
+    /// the user can carry — only once affordability inputs are personalized.
+    private var isOverBudget: Bool {
+        affordInputs != AffordabilityInputs() && inputs.homePrice > affordability.maxHomePrice
+    }
+
     var body: some View {
         NavigationStack {
             ZStack {
@@ -72,6 +82,19 @@ struct ContentView: View {
                             switch mode {
                             case .payment:
                                 HeroCard(inputs: inputs, result: result)
+                                    .overlay {
+                                        if isOverBudget {
+                                            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                                .strokeBorder(Theme.danger.opacity(0.7), lineWidth: 1.5)
+                                        }
+                                    }
+                                if isOverBudget {
+                                    BudgetWarningBanner(
+                                        detail: "This price is \((inputs.homePrice - affordability.maxHomePrice).asWholeCurrency) above your affordability estimate of \(affordability.maxHomePrice.asWholeCurrency).",
+                                        actionTitle: "Review Affordability",
+                                        onAction: reviewAffordability
+                                    )
+                                }
                                 inputsCard
                                 sectionPicker
                                 sectionContent
@@ -85,10 +108,22 @@ struct ContentView: View {
                                     marketRate: marketRate,
                                     isFetchingRate: isFetchingRate,
                                     rateError: rateError,
-                                    onFetchRate: fetchMarketRate
+                                    onFetchRate: fetchMarketRate,
+                                    budgetWarning: isOverBudget
+                                        ? "The Payment-mode home is \((inputs.homePrice - affordability.maxHomePrice).asWholeCurrency) over your affordability estimate — a lower rate may bring it under budget."
+                                        : nil,
+                                    onReviewBudget: reviewAffordability
                                 )
                             case .payoff:
-                                PayoffView(loan: inputs, baseline: result, inputs: $payoffInputs)
+                                PayoffView(
+                                    loan: inputs,
+                                    baseline: result,
+                                    inputs: $payoffInputs,
+                                    budgetWarning: isOverBudget
+                                        ? "The loan you're accelerating is \((inputs.homePrice - affordability.maxHomePrice).asWholeCurrency) over your affordability estimate."
+                                        : nil,
+                                    onReviewBudget: reviewAffordability
+                                )
                             }
                         }
                         .padding(.horizontal, 16)
@@ -152,12 +187,38 @@ struct ContentView: View {
     }
 
     private var modePicker: some View {
-        Picker("Mode", selection: $mode) {
+        HStack(spacing: 4) {
             ForEach(AppMode.allCases) { item in
-                Text(item.rawValue).tag(item)
+                Button {
+                    withAnimation(.snappy) { mode = item }
+                } label: {
+                    HStack(spacing: 5) {
+                        Text(item.rawValue)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                        if item == .payment && isOverBudget {
+                            Circle().fill(Theme.danger).frame(width: 6, height: 6)
+                        }
+                    }
+                    .font(.subheadline.weight(mode == item ? .semibold : .medium))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .background(mode == item ? Theme.accent.opacity(0.18) : Color.clear)
+                    .foregroundStyle(mode == item ? Theme.accent : Theme.textSecondary)
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .overlay {
+                        if item == .payment && isOverBudget {
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .strokeBorder(Theme.danger, lineWidth: 1.5)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
             }
         }
-        .pickerStyle(.segmented)
+        .padding(3)
+        .background(Theme.card)
+        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
     }
 
     // Restores every mode's inputs to their shipped defaults.
@@ -195,6 +256,10 @@ struct ContentView: View {
         case .schedule:
             ScheduleView(result: result)
         }
+    }
+
+    private func reviewAffordability() {
+        withAnimation(.snappy) { mode = .affordability }
     }
 
     private var inputsCard: some View {

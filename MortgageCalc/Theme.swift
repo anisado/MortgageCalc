@@ -114,6 +114,41 @@ struct CardTitle: View {
     }
 }
 
+// MARK: - Budget warning banner
+
+/// Shared "over your budget" warning used across tabs when the purchase
+/// price exceeds the affordability estimate.
+struct BudgetWarningBanner: View {
+    let detail: String
+    var actionTitle: String? = nil
+    var onAction: (() -> Void)? = nil
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(Theme.danger)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Over your budget")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.text)
+                Text(detail)
+                    .font(.caption)
+                    .foregroundStyle(Theme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let actionTitle, let onAction {
+                    Button(actionTitle, action: onAction)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.danger)
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.danger.opacity(0.08))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
 // MARK: - Slider row
 
 struct SliderRow: View {
